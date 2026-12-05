@@ -1,0 +1,185 @@
+/* ПРОСТАРТ — клиентская логика */
+(() => {
+  'use strict';
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+  const data = window.APP_DATA || {};
+  const jobs = [...(data.jobs || [])].filter(j => !j.detachment && !j.isVolunteer && j.catalogCategory !== 'Студенческие отряды');
+  // Иллюстративные карточки общего каталога (не относятся к студотрядам).
+  const extraJobs = [
+    ['job-x01','Помощник в кофейне','Кофейня «Зёрна»','Гомель','Сервис','от 7 BYN/час','Гибкий график','Обслуживание гостей и поддержание порядка в зале.'],
+    ['job-x02','Ассистент фотостудии','Студия «Кадр»','Минск','Культура','от 10 BYN/час','По выходным','Подготовка реквизита, помощь фотографу и встреча клиентов.'],
+    ['job-x03','Помощник библиотекаря','Городская библиотека','Гомель','Образование','по договорённости','Неполный день','Расстановка книг, помощь посетителям и подготовка мероприятий.'],
+    ['job-x04','Оператор пункта выдачи','Пункт «Рядом»','Брест','Сервис','от 8 BYN/час','Сменный график','Выдача заказов, проверка комплектности и работа с каталогом.'],
+    ['job-x05','Помощник флориста','Салон «Лепесток»','Витебск','Торговля','от 7 BYN/час','Перед праздниками и по выходным','Подготовка цветов, упаковка букетов и помощь покупателям.'],
+    ['job-x06','Контент-ассистент','Медиа-мастерская','Минск','Онлайн','от 100 BYN за проект','Удалённо','Подготовка коротких описаний и подбор иллюстраций для публикаций.'],
+    ['job-x07','Помощник администратора','Спортивный центр «Старт»','Гомель','Спорт','от 8 BYN/час','Вечерние смены','Встреча посетителей, помощь с расписанием и регистрацией.'],
+    ['job-x08','Упаковщик заказов','Магазин подарков «Лавка»','Могилёв','Логистика','от 7 BYN/час','Частичная занятость','Комплектация небольших заказов, упаковка и маркировка.'],
+    ['job-x09','Помощник на выставке','Выставочный центр','Гродно','Культура','от 75 BYN за смену','По расписанию мероприятий','Навигация гостей и помощь организаторам выставки.'],
+    ['job-x10','Младший помощник дизайнера','Студия «Форма»','Минск','Дизайн','по договорённости','Проектная занятость','Подготовка макетов, поиск референсов и систематизация материалов.'],
+    ['job-x11','Сотрудник летней площадки','Парк семейного отдыха','Гомель','Сервис','от 8 BYN/час','Сезонная занятость','Помощь посетителям, контроль очереди и информационная поддержка.'],
+    ['job-x12','Помощник в зоомагазине','Магазин «Лапа»','Брест','Торговля','от 7 BYN/час','Неполный день','Консультация покупателей по ассортименту под руководством сотрудника.']
+  ].map(([id,title,employer,city,category,pay,schedule,short])=>({id,title,employer,city,category,pay,schedule,short,ageLabel:'Возрастные условия уточняются у работодателя',description:short+' Перед откликом уточни обязанности, оформление и требования к возрасту.',requirements:['Внимательность и ответственность','Готовность соблюдать правила организации','Условия допуска и график уточняются'],tag:'Вакансия',detachment:false}));
+  jobs.push(...extraJobs);
+  const profiles = data.detachments || [];
+  const detachmentJobs = window.DETACHMENT_VACANCIES || [];
+  const modal = $('#modalBackdrop'), modalContent = $('#modalContent');
+  let currentPage = 'home';
+  const squadPages = ['activity','rights','detachments'];
+  function closeSquadMenu(){
+    $('#squadMenu')?.classList.remove('open');
+    $('#squadMenuToggle')?.setAttribute('aria-expanded','false');
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icons = {
+    helmet:'<path d="M3 15a9 9 0 0 1 18 0v2H3z"/><path d="M12 6v9M3 15h18M7 17v2m10-2v2"/>',
+    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    graduation:'<path d="m2 10 10-6 10 6-10 6z"/><path d="M6 12v5c4 3 8 3 12 0v-5m4-2v7"/>',
+    medical:'<path d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/><path d="M8 12h2l1.2-2.5L13 15l1.2-3H16"/>',
+    wheat:'<path d="M12 22V3m0 7c-4 0-6-2-6-5 4 0 6 2 6 5Zm0 4c4 0 6-2 6-5-4 0-6 2-6 5Zm0-9c-3 0-4.5-1.5-4.5-4.5C10.5 3.5 12 5 12 8Z"/>',
+    factory:'<path d="M3 21V9l6 3V8l6 4V5h6v16z"/><path d="M7 17h2m3 0h2m3 0h2M17 5V2"/>',
+    leaf:'<path d="M20 4c-9 0-15 4-15 11a5 5 0 0 0 5 5c7 0 11-7 10-16Z"/><path d="M4 21c3-6 7-9 13-12"/>'
+  };
+  function showPage(page) {
+    if (!$(`[data-page="${page}"]`)) page='home';
+    currentPage=page;
+    $$('.page-view').forEach(v=>v.classList.toggle('active',v.dataset.page===page));
+    $$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.nav===page));
+    // Меню «Студотряды»: подсвечиваем пункт и родителя, закрываем выпадающий список.
+    $$('.nav-dropdown-item').forEach(b=>b.classList.toggle('active',b.dataset.nav===page));
+    $('#squadMenuToggle')?.classList.toggle('active',squadPages.includes(page));
+    closeSquadMenu();
+    $('#primaryNav')?.classList.remove('open');
+    $('#mobileMenuButton')?.setAttribute('aria-expanded','false');
+    try { history.replaceState(null,'','#'+page); } catch (_) {}
+    window.scrollTo({top:0,behavior:'smooth'});
+    if(page==='applications') renderApplications();
+  }
+  document.addEventListener('click', e => {
+    const nav=e.target.closest('[data-nav]');
+    if(nav){e.preventDefault();showPage(nav.dataset.nav);}
+  });
+  // Выпадающее меню «Студотряды»: открывается по клику, закрывается по клику вне меню и по Escape.
+  $('#squadMenuToggle')?.addEventListener('click',()=>{
+    const box=$('#squadMenu'),open=!box.classList.contains('open');
+    box.classList.toggle('open',open);
+    $('#squadMenuToggle').setAttribute('aria-expanded',String(open));
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('#squadMenu'))closeSquadMenu();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#squadMenu')?.classList.contains('open')){closeSquadMenu();$('#squadMenuToggle')?.focus();}});
+  const menu=$('#mobileMenuButton');
+  menu?.addEventListener('click',()=>{const nav=$('#primaryNav');const open=!nav.classList.contains('open');nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));});
+  window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)||'home'));
+  if(location.hash) showPage(location.hash.slice(1));
+
+  // Main catalogue: general vacancies only, no detachment listings.
+  const city=$('#cityFilter'), category=$('#categoryFilter');
+  function fillFilters(){
+    [[city,'city'],[category,'category']].forEach(([sel,key])=>{
+      if(!sel)return;const cur=sel.value;
+      sel.querySelectorAll('option:not(:first-child)').forEach(o=>o.remove());
+      [...new Set(jobs.map(x=>x[key]).filter(Boolean))].sort().forEach(v=>sel.insertAdjacentHTML('beforeend',`<option value="${esc(v)}">${esc(v)}</option>`));
+      sel.value=cur;
+    });
+  }
+  fillFilters();
+  function filteredJobs(){
+    const q=($('#jobSearch')?.value||'').trim().toLowerCase(), c=city?.value||'', cat=category?.value||'', age=Number($('#ageFilter')?.value||0);
+    return jobs.filter(j=>(!c||j.city===c)&&(!cat||j.category===cat)&&(!q||[j.title,j.employer,j.short,j.description,j.city,j.category].join(' ').toLowerCase().includes(q))&&(!age||!j.minAge||age>=j.minAge));
+  }
+  function renderJobs(){
+    const list=filteredJobs(), grid=$('#jobsGrid'); if(!grid)return;
+    grid.innerHTML=list.map(j=>`<article class="job-card"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p><div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
+    $('#resultsCount').textContent=`${list.length} ${plural(list.length,['предложение','предложения','предложений'])}`;
+    $('#emptyState').hidden=!!list.length;
+    grid.hidden=!list.length;
+  }
+  function plural(n,forms){const x=n%100,y=n%10;return forms[x>10&&x<20?2:y>1&&y<5?1:y===1?0:2];}
+  ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),renderJobs));
+  $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';renderJobs();});
+  $('#emptyReset')?.addEventListener('click',()=>$('#resetFilters')?.click());
+  renderJobs();
+
+  // Modal primitives and vacancy details.
+  function openModal(html, extra=''){modalContent.innerHTML=html;modal.querySelector('.job-modal').className='job-modal '+extra;modal.hidden=false;document.body.classList.add('modal-open');modal.querySelector('.modal-close')?.focus();}
+  function closeModal(){modal.hidden=true;document.body.classList.remove('modal-open');modalContent.innerHTML='';}
+  $('#modalClose')?.addEventListener('click',closeModal);
+  modal?.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal&&!modal.hidden)closeModal();});
+  function getApplications(){try{return JSON.parse(localStorage.getItem('prostartApplications')||'[]')}catch{return[]}}
+  function saveApplication(item){const a=getApplications();if(!a.some(x=>x.id===item.id)){a.unshift({...item,date:new Date().toLocaleDateString('ru-RU')});localStorage.setItem('prostartApplications',JSON.stringify(a));}updateCount();}
+  function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
+  function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;openModal(`<div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`, 'vacancy-modal');$('#applyJob').addEventListener('click',()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast('Вакансия добавлена в «Мои отклики»');});}
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(b)openJob(b.dataset.job);});
+  function renderApplications(){const a=getApplications(),list=$('#applicationsList');if(!list)return;list.innerHTML=a.map(x=>`<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p></div><button class="text-button" data-remove-app="${esc(x.id)}">Удалить</button></article>`).join('');$('#applicationsEmpty').hidden=!!a.length;$('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;}
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-remove-app]');if(!b)return;localStorage.setItem('prostartApplications',JSON.stringify(getApplications().filter(x=>x.id!==b.dataset.removeApp)));renderApplications();updateCount();});
+  updateCount();
+  function toast(message){const el=$('#toastRegion');if(!el)return;el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),2600);}
+
+  // Detachment profiles open a dedicated, scrollable modal with profile-specific vacancies.
+  const profileGrid=$('#detachmentGrid');
+  if(profileGrid) profileGrid.innerHTML=profiles.map(p=>`<button class="detachment-card accent-${esc(p.accent||'green')}" data-profile="${esc(p.id)}" data-count="${esc(p.count)}" type="button"><span class="detachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[p.icon]||icons.users}</svg></span><span class="detachment-copy"><b>${esc(p.title)}</b><span>${esc(p.subtitle||'')}</span><small>${esc(p.description||'')}</small><span class="small-link">Смотреть вакансии <b>→</b></span></span></button>`).join('');
+  function openProfile(id){const p=profiles.find(x=>x.id===id);if(!p)return;const list=detachmentJobs.filter(v=>v.profile===id);
+    const cards=list.length?list.map(v=>`<article class="det-vacancy"><div class="det-vacancy-top"><span>СТУДЕНЧЕСКИЙ ОТРЯД · 2026</span><span>${esc(v.places||'')} мест</span></div><h3>${esc(v.work)}</h3><p class="det-vacancy-org">${esc(v.organization)}</p><div class="det-vacancy-facts"><div><small>МИНИМАЛЬНЫЙ ВОЗРАСТ</small><b>${esc(v.minimumAge||'Уточняется организацией')}</b></div><div><small>СРОК РАБОТЫ</small><b>${esc(v.duration||v.period||'Уточняется организацией')}</b></div></div><div class="det-vacancy-footer"><span>Период: ${esc(v.period||'уточняется')}</span><button class="button button-primary" data-det-apply="${esc(v.id)}" type="button">Откликнуться <span>→</span></button></div></article>`).join(''):`<div class="profile-empty"><div class="empty-mark">✦</div><h3>Набор по этому направлению пока не опубликован</h3><p>Следи за обновлениями штаба БРСМ и колледжа.</p></div>`;
+    openModal(`<div class="profile-modal-head"><span class="profile-modal-icon"><svg viewBox="0 0 24 24">${icons[p.icon]||icons.users}</svg></span><div><div class="modal-kicker">НАПРАВЛЕНИЕ ${esc(p.count||'')}</div><h2 id="modalTitle">${esc(p.title)}</h2><p>${esc(p.description||'')}</p></div></div><div class="profile-modal-toolbar"><b>Вакансии направления</b><span>${list.length} ${plural(list.length,['предложение','предложения','предложений'])}</span></div><div class="det-vacancy-list">${cards}</div><p class="profile-source-note">Перечень рабочих мест сформирован по документу Гомельского горисполкома на 2026 год. Возрастной допуск и точную продолжительность смены необходимо подтвердить у принимающей организации.</p>`, 'detachment-modal');
+  }
+  profileGrid?.addEventListener('click',e=>{const b=e.target.closest('[data-profile]');if(b)openProfile(b.dataset.profile);});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-det-apply]');if(!b)return;const v=detachmentJobs.find(x=>x.id===b.dataset.detApply);if(!v)return;openModal(`<div class="modal-kicker">ОТКЛИК НА ВАКАНСИЮ</div><h2 id="modalTitle">${esc(v.work)}</h2><p class="modal-subtitle">${esc(v.organization)}</p><p>Чтобы подать заявку, обратись к ответственному за студенческие отряды в своём учреждении образования. Здесь можно сохранить интерес к вакансии.</p><div class="modal-actions"><button class="button button-primary" id="saveDetApplication" type="button">Сохранить отклик <span>→</span></button></div>`, 'vacancy-modal');$('#saveDetApplication').addEventListener('click',()=>{saveApplication({id:v.id,title:v.work,employer:v.organization,city:'Гомель'});closeModal();toast('Интерес к вакансии сохранён');});});
+
+  // Activity photo gallery. Add each new photo with its squad, institution and city caption.
+  // Фотогалерея: данные приходят с сервера (api/public); без сервера показывается data/seed-content.js.
+  function renderActivityGallery(items){
+    const box=$('#activityGallery');if(!box)return;
+    box.innerHTML=(items||[]).map(item=>`<article class="activity-card">
+      <div class="activity-photo"><img src="${esc(item.image)}" alt="${esc(item.kind)} ${esc(item.name)}, ${esc(item.school)}" loading="lazy"/></div>
+      <div class="activity-card-copy"><span class="activity-kind">${esc(item.kind)}</span><h3>${esc(item.name)}</h3><p>${esc(item.school)}</p><small class="activity-city-label">${esc(item.city)}</small></div>
+    </article>`).join('');
+  }
+
+  // Волонтёрские отряды (данные — с сервера или из data/seed-content.js).
+  const safeHref=u=>/^https?:\/\//i.test(u||'')?u:'#';
+  function renderVolunteerSquads(items){
+    const box=$('#volunteerList');if(!box)return;
+    box.innerHTML=(items||[]).map(v=>{
+      const actions=(v.actions||[]).map(a=>`<div class="vol-action"><span>${esc(a.tag||'')}</span><h3>${esc(a.title)}</h3><p>${esc(a.text||'')}${a.link?` <a href="${esc(safeHref(a.link))}" target="_blank" rel="noopener noreferrer">${esc(a.linkText||'Источник ↗')}</a>`:''}</p></div>`).join('');
+      const photos=(v.photos||[]).length?`<div class="vol-photos">${v.photos.map(p=>`<img src="${esc(p)}" alt="${esc(v.title)}" loading="lazy"/>`).join('')}</div>`:'<div class="merch-placeholder">ФОТО ОТРЯДА СКОРО ПОЯВЯТСЯ</div>';
+      return `<article class="ggmk-volunteer vol-squad">
+        <div class="volunteer-emblem">${esc(v.abbr)}</div>
+        <div><span class="eyebrow">${esc(v.city)} · ${esc(v.abbr)}</span><h2>${esc(v.title)}</h2><p class="vol-school">${esc(v.school)}</p>
+        ${v.count?`<p class="volunteer-number">${esc(v.count)} <span>${plural(Number(v.count),['волонтёр','волонтёра','волонтёров'])}</span></p>`:''}
+        ${v.description?`<p>${esc(v.description)}</p>`:''}
+        ${actions?`<div class="vol-actions">${actions}</div>`:''}
+        ${photos}</div>
+      </article>`;
+    }).join('');
+  }
+  function loadContent(){
+    const seed=window.SEED_CONTENT||{gallery:[],volunteers:[]};
+    fetch('api/public',{headers:{Accept:'application/json'}})
+      .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw new Error('no api');return r.json();})
+      .then(d=>{
+        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);
+        const add=(d.vacancies||[]).filter(v=>!jobs.some(x=>x.id===v.id));
+        if(add.length){jobs.push(...add);fillFilters();renderJobs();}
+      })
+      .catch(()=>{renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);});
+  }
+  loadContent();
+
+  // Rights accordion.
+  const rights=$('#rightsList');if(rights&&data.rightsTopics){rights.innerHTML=data.rightsTopics.map((r,i)=>`<details class="rights-topic"><summary><span>${String(i+1).padStart(2,'0')}</span><b>${esc(r.title)}</b></summary><p>${esc(r.text)}</p></details>`).join('');}
+  // Theme persistence.
+  const theme=$('#themeToggle');const savedTheme=localStorage.getItem('prostartTheme');if(savedTheme==='dark')document.documentElement.dataset.theme='dark';theme?.addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';if(!dark)delete document.documentElement.dataset.theme;localStorage.setItem('prostartTheme',dark?'dark':'light');});
+  // Форма организации: заявка уходит на сервер и ждёт проверки модератора в админ-панели.
+  const form=$('#opportunityForm');
+  form?.addEventListener('submit',async e=>{
+    e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn)btn.disabled=true;
+    try{
+      const r=await fetch('api/submissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Не удалось отправить заявку');
+      form.reset();toast('Спасибо! Предложение отправлено на проверку модератору.');
+    }catch(err){toast(err instanceof TypeError||/Unexpected|JSON/.test(err.message)?'Сервер недоступен. Попробуй позже.':err.message);}
+    finally{if(btn)btn.disabled=false;}
+  });
+})();

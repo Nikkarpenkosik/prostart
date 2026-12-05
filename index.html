@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#f7f7f2" name="theme-color"/>
+<meta content="ПРОСТАРТ — молодёжный навигатор по трудоустройству, студенческим отрядам, стажировкам и волонтёрству в Беларуси." name="description"/>
+<title>ПРОСТАРТ — возможности для молодёжи Беларуси</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Onest:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="styles.css" rel="stylesheet"/>
+<script defer="" src="data/jobs.js"></script>
+<script defer="" src="data/detachment-vacancies.js"></script>
+<script defer="" src="data/seed-content.js"></script>
+<script defer="" src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Перейти к содержанию</a>
+
+<header class="site-header">
+<div class="header-inner">
+<a aria-label="ПРОСТАРТ — главная" class="brand" data-nav="home" href="#home">
+<span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span>
+<span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span>
+</a>
+<button aria-controls="primaryNav" aria-expanded="false" aria-label="Открыть меню" class="mobile-menu-button" id="mobileMenuButton" type="button">
+<span></span><span></span>
+</button>
+<nav aria-label="Основная навигация" class="primary-nav" id="primaryNav">
+<button class="nav-link active" data-nav="home" type="button">Найти работу</button>
+<div class="nav-dropdown" id="squadMenu">
+<button aria-controls="squadMenuPanel" aria-expanded="false" aria-haspopup="true" class="nav-link nav-dropdown-toggle" id="squadMenuToggle" type="button">Студотряды<svg aria-hidden="true" class="nav-caret" viewbox="0 0 12 12"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"></path></svg></button>
+<div aria-labelledby="squadMenuToggle" class="nav-dropdown-panel" id="squadMenuPanel">
+<button class="nav-dropdown-item" data-nav="activity" type="button"><b>Деятельность</b><span>Фотогалерея отрядов, фотографии, названия и учреждения.</span></button>
+<button class="nav-dropdown-item" data-nav="rights" type="button"><b>Преимущества</b><span>Зарплата, налоговые льготы, гарантии и права участников.</span></button>
+<button class="nav-dropdown-item" data-nav="detachments" type="button"><b>Направления и вакансии</b><span>Семь профилей студотрядов и карточки вакансий.</span></button>
+</div>
+</div>
+<button class="nav-link" data-nav="volunteer" type="button">Волонтёрство</button>
+<button class="nav-link" data-nav="documents" type="button">Нормативная база</button>
+<button class="nav-link" data-nav="submit" type="button">Организациям</button></nav>
+<div class="header-actions">
+<button class="my-apps-link" data-nav="applications" type="button"><span aria-hidden="true" class="my-apps-icon">↗</span><span>Мои отклики</span><span class="apps-count" id="appsCount">0</span></button>
+<button aria-label="Включить тёмную тему" class="theme-toggle" id="themeToggle" title="Сменить тему" type="button">
+<svg aria-hidden="true" class="sun-icon" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3.7"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+<svg aria-hidden="true" class="moon-icon" viewbox="0 0 24 24"><path d="M20.2 15.4A8.4 8.4 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+</button>
+</div>
+</div>
+</header>
+<main class="page-shell" id="main">
+<section class="page-view active" data-page="home" id="page-home">
+<div class="home-intro">
+<div class="intro-copy">
+<div class="eyebrow"><span class="eyebrow-line"></span> ТВОЙ СТАРТ В РАБОТЕ</div>
+<h1>Первая работа.<br/><em>С уверенностью.</em></h1>
+<p>Подработка, первый опыт и новые навыки — в одном месте. Начни с того, что тебе интересно.</p>
+<div class="intro-proof"><span class="proof-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m12 3 7 3v5.5c0 4.2-2.8 7.2-7 9.5-4.2-2.3-7-5.3-7-9.5V6l7-3Z"></path><path d="m8.5 12 2.2 2.2 4.8-5"></path></svg></span><span>Изучай условия и задавай вопросы до отклика</span></div>
+</div>
+<div class="intro-art">
+<img alt="Трое молодых людей обсуждают учёбу и возможности в белорусском городе" class="intro-art-image" src="assets/belarus-youth.jpg"/>
+</div>
+</div>
+<section aria-label="Молодёжь Беларуси" class="belarus-ribbon">
+<div aria-hidden="true" class="ribbon-ornament"></div>
+<div class="ribbon-copy"><span>БЕЛАРУСЬ · МОЛАДЗЬ · БУДУЧЫНЯ</span><strong>Работаем, учимся, создаём будущее вместе.</strong><small>Возможности для молодёжи — в каждом регионе страны</small></div>
+<div class="ribbon-mark"><img alt="Флаг Республики Беларусь" src="assets/belarus-flag.webp"/><b>БЕЛАРУСЬ</b></div>
+<div aria-hidden="true" class="ribbon-ornament right"></div>
+</section>
+<section aria-labelledby="finderTitle" class="finder-section">
+<div class="section-heading finder-heading">
+<div><div class="eyebrow"><span class="eyebrow-line"></span> ПОДБОРКА ВОЗМОЖНОСТЕЙ</div><h2 id="finderTitle">Найди подходящую вакансию</h2></div>
+</div>
+<div class="filter-panel">
+<label class="filter-field age-field"><span class="field-label">Твой возраст</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="12" cy="8" r="3.2"></circle><path d="M5.5 20v-1.2a6.5 6.5 0 0 1 13 0V20Z"></path></svg><input aria-label="Укажи возраст" id="ageFilter" inputmode="numeric" max="99" min="1" placeholder="Например, 16" type="number"/></span></label>
+<label class="filter-field"><span class="field-label">Город</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M19 10.2c0 5.1-7 10.3-7 10.3S5 15.3 5 10.2a7 7 0 1 1 14 0Z"></path><circle cx="12" cy="10" r="2.3"></circle></svg><select id="cityFilter"><option value="">Все города</option></select></span></label>
+<label class="filter-field"><span class="field-label">Направление</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 19.5V5m0 14.5h16M7 16l4-5 3 2 5-7"></path></svg><select id="categoryFilter"><option value="">Все направления</option></select></span></label>
+<button class="filter-submit" id="applyFilters" type="button">Показать <span aria-hidden="true">→</span></button>
+</div>
+<div class="filter-bottom"><button class="reset-filters" id="resetFilters" type="button">Сбросить фильтры <span aria-hidden="true">↺</span></button></div>
+<section aria-labelledby="stateSourceTitle" class="state-source-panel">
+<div class="state-source-emblem"><span aria-hidden="true" class="source-stripe"></span><img alt="Флаг Республики Беларусь" src="assets/belarus-flag.webp"/></div>
+<div class="state-source-copy">
+<span class="source-overline">ПРИОРИТЕТНЫЙ ОФИЦИАЛЬНЫЙ ИСТОЧНИК</span>
+<h3 id="stateSourceTitle">ГСЗ — официальный источник вакансий</h3>
+<p>Официальный банк вакансий Республики Беларусь.</p>
+<div class="state-source-links">
+<a class="button button-primary" href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Открыть банк вакансий <span aria-hidden="true">↗</span></a>
+<a class="source-secondary-link" href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Работа для школьников и студентов <span aria-hidden="true">↗</span></a>
+</div>
+</div>
+<div class="source-index"><strong>01</strong><span>ГСЗ<br/>Беларусь</span></div>
+</section>
+<div class="results-toolbar"><div><span class="results-kicker">ПРЕДЛОЖЕНИЯ</span><h3 id="resultsTitle">Подобрали для тебя</h3><p class="catalog-note">Примеры предложений. Актуальные условия уточняй у работодателя.</p></div><span class="results-count" id="resultsCount">0 предложений</span></div>
+<div aria-live="polite" class="jobs-grid" id="jobsGrid"></div>
+<div class="empty-state" hidden="" id="emptyState"><div class="empty-mark">—</div><h3>Пока ничего не нашлось</h3><p>Попробуй изменить фильтры — возможно, рядом есть другое направление.</p><button class="button button-outline" id="emptyReset" type="button">Сбросить фильтры</button></div>
+</section>
+<section class="safety-band">
+<div class="safety-symbol"><svg aria-hidden="true" viewbox="0 0 56 56"><path d="M28 5 47 13v13c0 11.4-7.5 19.2-19 25C16.5 45.2 9 37.4 9 26V13L28 5Z"></path><path d="m19 27 6 6 13-14"></path></svg></div>
+<div><div class="eyebrow">УВЕРЕННЫЙ СТАРТ</div><h2>Узнай, что даёт студотряд</h2><p>Зарплата, налоговые льготы, гарантии и права участников.</p></div>
+<button class="button button-light" data-nav="rights" type="button">Преимущества <span>→</span></button>
+</section>
+</section>
+<section class="page-view" data-page="detachments" id="page-detachments">
+<div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> РАБОТА В КОМАНДЕ</div><h1>Студенческие<br/><em>отряды</em></h1><p>Возможность попробовать себя в деле, поработать вместе с командой и получить новый опыт. Ниже — направления для знакомства.</p></div>
+<div class="detachment-content">
+<div class="notice-banner"><strong>АКТУАЛИЗАЦИЯ ПЕРЕЧНЯ</strong><span>Сейчас показан перечень Гомеля на 2026 год: 90 пунктов, 1860 рабочих мест. Новый перечень утверждается ежегодно, обычно в январе.</span></div>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> СЕМЬ ПРОФИЛЕЙ</div><h2>Выбирай направление</h2></div><p>Нажми на профиль, чтобы увидеть его вакансии.</p></div>
+<div class="detachment-grid" id="detachmentGrid"></div>
+<div class="eligibility-panel"><div class="eyebrow">ПЕРЕД ФОРМИРОВАНИЕМ ОТРЯДА</div><h2>Кто может работать в студотряде</h2><div class="eligibility-grid">
+<div><b>Возраст</b><p>От 14 лет, на видах работ, разрешённых для этого возраста.</p></div>
+<div><b>Членство</b><p>Для набора от ГГМК предусмотрено членство в ОО «БРСМ» (условие колледжа). Уточни у штаба колледжа.</p></div>
+<div><b>Медосмотр</b><p>Обязательный медосмотр и допуск к работе — до начала.</p></div>
+<div><b>Командный формат</b><p>Минимальный состав — 7 человек.</p></div>
+<div><b>Совершеннолетний командир</b><p>Руководитель отряда — от 18 лет.</p></div>
+</div><p class="source-note">Минимум 5 участников и срок от 10 дней — <a href="https://prg.kz/Document/?doc_id=31213431" target="_blank" rel="noopener noreferrer">Инструкция № 60 ↗</a>. Руководитель из числа совершеннолетних — <a href="https://prg.kz/document/?doc_id=32868905" target="_blank" rel="noopener noreferrer">Указ № 58 ↗</a>.</p></div>
+<div class="official-link-panel"><div class="official-seal"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></div><div><span class="eyebrow">МОЛОДЁЖНОЕ ДВИЖЕНИЕ БЕЛАРУСИ</span><h3>Проверяй условия набора</h3><p>Перечень показывает плановые места, а не открытый набор.</p></div><a class="button button-dark" href="https://minskbrsm.by/documents/7" rel="noopener noreferrer" target="_blank">Нормативные документы БРСМ <span>↗</span></a></div>
+<p class="source-note">Источник: решение Гомельского горисполкома от 30.12.2025 № 1068. Возраст и сроки уточняй у принимающей организации.</p>
+</div>
+</section>
+<section class="page-view" data-page="applications" id="page-applications">
+<div class="subpage-hero applications-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ТВОЯ ИСТОРИЯ</div><h1>Мои<br/><em>отклики</em></h1><p>Здесь собраны предложения, на которые ты нажал(а) «Откликнуться» в этом браузере.</p></div>
+<div class="applications-content"><div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> СОХРАНЕНО ЛОКАЛЬНО</div><h2>Твои предложения</h2></div><span class="results-count" id="applicationsCount">0 откликов</span></div><div class="applications-list" id="applicationsList"></div><div class="empty-state" id="applicationsEmpty"><div class="empty-mark">↗</div><h3>Пока нет откликов</h3><p>Выбери вакансию и нажми «Откликнуться» — она появится здесь.</p><button class="button button-primary" data-nav="home" type="button">Смотреть вакансии <span>→</span></button></div></div>
+</section>
+<section class="page-view" data-page="rights" id="page-rights">
+<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ЗНАТЬ СВОИ ПРАВА ВАЖНО</div><h1>Преимущества<br/><em>студотряда</em></h1><p>Официальное оформление, понятный график, безопасные условия и финансовые преимущества.</p></div>
+<div class="rights-content">
+<div class="rights-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> ТВОИ ГАРАНТИИ</div><h2>Почему студотряд — больше, чем подработка</h2><p>Официальная работа, защита и поддержка на каждом этапе.</p></div><div class="rights-intro-mark" aria-hidden="true">✓</div></div>
+<div class="rights-benefits">
+<article class="tax-bonus"><span>ТВОЙ ФИНАНСОВЫЙ ПЛЮС</span><strong>13%</strong><h3>Остаётся у тебя</h3><p>Доходы участников студотрядов освобождаются от подоходного налога — подп. 1.51 п. 1 ст. 208 НК РБ.</p><a href="https://avcd.by/book/statja-208-dohody-osvobozhdaemye-ot-podohodnogo-naloga-s-fizicheskih-lic/" target="_blank" rel="noopener noreferrer">Налоговый кодекс ↗</a></article>
+<div class="benefit-list">
+<div class="benefit-card"><span class="benefit-icon">₽</span><b>Зарплата по договору</b><p>Полная и своевременная выплата заработка.</p></div>
+<div class="benefit-card"><span class="benefit-icon">◷</span><b>Понятный график</b><p>Рабочее время и отдых определены заранее.</p></div>
+<div class="benefit-card"><span class="benefit-icon">✚</span><b>Безопасность</b><p>Инструктаж, безопасные условия и необходимые СИЗ.</p></div>
+<div class="benefit-card"><span class="benefit-icon">⌕</span><b>Государственный контроль</b><p>Соблюдение трудовых прав контролируют уполномоченные органы.</p></div>
+<div class="benefit-card"><span class="benefit-icon">★</span><b>Признание и награды</b><p>Отмечают лучших бойцов, командиров и комиссаров.</p></div>
+</div></div>
+<div class="rights-list" id="rightsList"></div>
+<div class="legal-note"><span>i</span><p>Льгота действует при соблюдении требований законодательства. Условия и оплату закрепляют в договоре.</p></div></div>
+</section>
+
+<section class="page-view" data-page="activity" id="page-activity">
+<div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ТРУДОВОЕ ДВИЖЕНИЕ РЕГИОНА</div><h1>Деятельность<br/><em>студотрядов</em></h1><p>Команды, учреждения образования и события трудового семестра Гомельской области.</p></div>
+<div class="activity-content"><div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ФОТОГАЛЕРЕЯ</div><h2>Наши отряды в деле</h2></div></div>
+<div class="activity-gallery" id="activityGallery"></div>
+<div class="events-timeline"><div class="eyebrow">КАЛЕНДАРЬ ТРУДОВОГО СЕМЕСТРА</div><h2>Два ключевых события года</h2><div class="timeline-row"><span class="timeline-date">АПРЕЛЬ — МАЙ</span><div><h3>Открытие трудового семестра</h3><p>Торжественный старт сезона, напутствия участникам, знакомство с планами и распределение команд.</p></div></div><div class="timeline-row"><span class="timeline-date">ДЕКАБРЬ</span><div><h3>Закрытие трудового семестра</h3><p>Подведение итогов и награждение лучших бойцов, командиров и комиссаров на городском, областном и республиканском уровнях.</p></div></div></div>
+</div></section>
+<section class="page-view" data-page="volunteer" id="page-volunteer">
+<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ВОЛОНТЁРСКОЕ ДВИЖЕНИЕ</div><h1>Волонтёрские<br/><em>отряды</em></h1><p>Молодёжь колледжей и вузов Гомеля помогает детям, пожилым людям и тем, кому нужна поддержка.</p></div>
+<div class="volunteer-content"><div class="mission-panel"><h2>Чем занимаются волонтёры</h2><ul><li>поддержка детей-сирот, детей с особенностями развития и многодетных семей;</li><li>помощь пациентам больниц, пожилым людям и людям с инвалидностью;</li><li>сопровождение благотворительных инициатив и сборов помощи;</li><li>развитие добровольчества, милосердия и гражданской ответственности.</li></ul></div><div class="volunteer-stats"><div><strong>337</strong><span>отрядов · данные конференции 2025 года</span></div><div><strong>6 000+</strong><span>волонтёров · данные конференции 2025 года</span></div><div><strong>7 600+</strong><span>участников · более поздняя региональная публикация</span></div></div>
+<p class="source-note">Показатели Гомельской области относятся к разным датам. <a href="https://news.mail.ru/society/67971548/" target="_blank" rel="noopener noreferrer">БелТА, 19.09.2025 ↗</a> · <a href="https://eia.media/ru/article/society/zabota-s-dostavkoy-na-dom-kak-molodezh-mozyrshchiny-pomogaet-pozhilym-lyudyam-s" target="_blank" rel="noopener noreferrer">EIA / sb.by, 17.10.2026 ↗</a></p>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ОТРЯДЫ</div><h2>Наши волонтёрские отряды</h2></div></div>
+<div class="volunteer-list" id="volunteerList"></div>
+</div></section>
+<section class="page-view" data-page="documents" id="page-documents">
+<div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ПРАВИЛА И ДОКУМЕНТЫ</div><h1>Нормативная<br/><em>база</em></h1><p>Нормативные документы, постановления, указы и ссылки на законодательство, определяющие порядок организации и деятельности студенческих отрядов в Республике Беларусь.</p></div>
+<div class="documents-content"><article class="document-card"><div class="document-scan"><a class="scan-link" href="assets/docs/ukaz-58-2020.pdf" rel="noopener noreferrer" target="_blank" aria-label="Открыть скан Указа № 58 в формате PDF"><img alt="Скан первой страницы Указа Президента Республики Беларусь № 58 от 18.02.2020" class="scan-image" loading="lazy" src="assets/docs/scan-58-1.jpg"/></a></div><div><span class="eyebrow">ОСНОВОПОЛАГАЮЩИЙ ДОКУМЕНТ</span><h2>Указ Президента Республики Беларусь от 18 февраля 2020 г. № 58</h2><p>«Об организации деятельности студенческих отрядов на территории Республики Беларусь». Утверждает Положение о порядке организации деятельности студенческих отрядов. При проверке учитывай последующие изменения, в том числе Указ от 19.01.2026 № 22.</p><div class="document-actions"><a class="button button-primary" href="assets/docs/ukaz-58-2020.pdf" rel="noopener noreferrer" target="_blank">Открыть PDF ↗</a><a class="button button-outline" href="assets/docs/ukaz-58-2020.pdf" download>Скачать</a><a class="button button-outline" href="https://prg.kz/document/?doc_id=32868905" target="_blank" rel="noopener noreferrer">Текст на сайте ↗</a></div></div></article>
+<article class="document-card"><div class="document-scan"><a class="scan-link" href="assets/docs/postanovlenie-mo-329-2022.pdf" rel="noopener noreferrer" target="_blank" aria-label="Открыть скан постановления № 329 в формате PDF"><img alt="Скан первой страницы Постановления Министерства образования № 329 от 20.09.2022" class="scan-image" loading="lazy" src="assets/docs/scan-329-1.jpg"/></a></div><div><span class="eyebrow">СКАН ДОКУМЕНТА · PDF</span><h2>Постановление Министерства образования Республики Беларусь от 20 сентября 2022 г. № 329</h2><p>«Об утверждении Положения о студенческом (ученическом) совете учреждения образования». Положение определяет компетенцию, состав и организацию деятельности совета — органа самоуправления учреждения образования. Копия с Национального правового Интернет-портала Республики Беларусь (рег. № 8/38842, 5 страниц).</p><div class="document-actions"><a class="button button-primary" href="assets/docs/postanovlenie-mo-329-2022.pdf" rel="noopener noreferrer" target="_blank">Открыть PDF ↗</a><a class="button button-outline" href="assets/docs/postanovlenie-mo-329-2022.pdf" download>Скачать</a></div></div></article>
+<article class="document-card"><div class="document-scan"><a class="scan-link" href="assets/docs/postanovlenie-mo-60-2012.pdf" rel="noopener noreferrer" target="_blank" aria-label="Открыть скан постановления № 60 в формате PDF"><img alt="Скан первой страницы Постановления Министерства образования № 60 от 07.06.2012" class="scan-image" loading="lazy" src="assets/docs/scan-60-1.jpg"/></a></div><div><span class="eyebrow">ДОПОЛНИТЕЛЬНО · СКАН PDF</span><h2>Постановление Министерства образования Республики Беларусь от 7 июня 2012 г. № 60</h2><p>«Об утверждении Инструкции о порядке организации деятельности студенческих отрядов» (с изменениями, включая постановление от 29.09.2025 № 170). Приложенный скан — редакция на 02.03.2015 (ИПС «ЭТАЛОН»); актуальный текст — по ссылке.</p><div class="document-actions"><a class="button button-primary" href="assets/docs/postanovlenie-mo-60-2012.pdf" rel="noopener noreferrer" target="_blank">Открыть PDF ↗</a><a class="button button-outline" href="assets/docs/postanovlenie-mo-60-2012.pdf" download>Скачать</a><a class="button button-outline" href="https://prg.kz/Document/?doc_id=31213431" target="_blank" rel="noopener noreferrer">Актуальный текст ↗</a></div></div></article>
+<article class="document-card secondary-document law-links"><div><span class="eyebrow">ССЫЛКИ НА ЗАКОНОДАТЕЛЬСТВО</span><h2>Законы и кодексы</h2><ul class="law-list"><li><a href="https://faolex.fao.org/docs/pdf/blr233799.pdf" target="_blank" rel="noopener noreferrer">Закон «О занятости населения» № 36-З от 11.10.2024 ↗</a></li><li><a href="https://avcd.by/book/statja-208-dohody-osvobozhdaemye-ot-podohodnogo-naloga-s-fizicheskih-lic/" target="_blank" rel="noopener noreferrer">Налоговый кодекс, ст. 208 — доходы, освобождаемые от подоходного налога ↗</a></li><li><a href="https://gsz.gov.by/registration/temporary-employment/young/" target="_blank" rel="noopener noreferrer">Временная занятость школьников и студентов — ГСЗ ↗</a></li></ul></div></article>
+<p class="source-note">Сканы — справочные копии: Указ № 58 в редакции по Указу от 25.10.2022 № 381, Инструкция № 60 на 02.03.2015, постановление № 329 от 12.10.2022. Актуальную редакцию проверяй на Национальном правовом Интернет-портале.</p></div></section>
+
+<section class="page-view" data-page="submit" id="page-submit">
+<div class="subpage-hero submit-hero">
+<div class="eyebrow"><span class="eyebrow-line"></span> ДЛЯ ОРГАНИЗАЦИЙ И ПАРТНЁРОВ</div>
+<h1>Предложить<br/><em>возможность</em></h1>
+<p>Вакансия, стажировка, студенческий отряд или волонтёрская инициатива — на проверку.</p>
+</div>
+<div class="submit-content">
+<div class="moderation-warning"><span>i</span><p>Предложение не появится в каталоге автоматически: его проверяет модератор. Обычные вакансии сверяются с банком вакансий ГСЗ.</p></div>
+<section aria-labelledby="partnerSubmitTitle" class="partner-submit-panel">
+<div class="partner-submit-intro">
+<div class="eyebrow"><span class="eyebrow-line"></span> ДЛЯ РАБОТОДАТЕЛЕЙ</div>
+<h2 id="partnerSubmitTitle">Добавить предложение на проверку</h2>
+<p>Заполни карточку от имени организации — заявка уйдёт на проверку.</p>
+</div>
+<form class="partner-submit-form" id="opportunityForm"><label aria-hidden="true" class="hp">Не заполняй это поле<input autocomplete="off" name="website" tabindex="-1" type="text"/></label>
+<label class="form-field"><span>Название предложения *</span><input maxlength="100" name="title" placeholder="Например, помощник в библиотеке" required=""/></label>
+<label class="form-field"><span>Организация / работодатель *</span><input maxlength="100" name="employer" placeholder="Полное название организации" required=""/></label>
+<label class="form-field"><span>Город *</span><input maxlength="60" name="city" placeholder="Например, Минск" required=""/></label>
+<label class="form-field"><span>Категория каталога *</span><select name="catalogCategory" required=""><option value="">Выбери категорию</option><option value="Первая работа">Первая работа</option><option value="Стажировки">Стажировки</option><option value="Подработка">Подработка</option><option value="IT и цифровые профессии">IT и цифровые профессии</option><option value="Работа без опыта">Работа без опыта</option><option value="Студенческие отряды">Студенческие отряды</option><option value="Волонтёрство">Волонтёрство</option></select></label>
+<label class="form-field"><span>Сфера / направление</span><input maxlength="60" name="sphere" placeholder="Например, сервис, IT, культура"/></label>
+<label class="form-field"><span>Тип предложения *</span><select name="offerType" required=""><option value="vacancy">Обычная вакансия (ссылка ГСЗ обязательна)</option><option value="opportunity">Программа / студотряд / стажировка / волонтёрство</option></select></label>
+<label class="form-field"><span>Оплата / условия *</span><input maxlength="80" name="pay" placeholder="Например, по условиям организатора" required=""/></label>
+<label class="form-field"><span>График / длительность</span><input maxlength="80" name="schedule" placeholder="Например, по согласованию"/></label>
+<label class="form-field form-field-wide"><span>Ссылка на запись ГСЗ (для обычной вакансии)</span><input name="gszUrl" placeholder="https://gsz.gov.by/registration/..." type="url"/></label>
+<label class="form-field form-field-wide"><span>Описание и условия *</span><textarea maxlength="1200" name="description" placeholder="Обязанности, требования, формат участия и важные условия" required="" rows="4"></textarea></label>
+<div class="partner-submit-foot"><p>Не указывай личные данные. Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ.</p><button class="button button-primary" type="submit">Добавить в локальную очередь <span aria-hidden="true">→</span></button></div>
+</form>
+</section></div></section><footer class="site-footer">
+<div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="submit" type="button">Организациям</button></div></div>
+<div class="footer-source-links"><span>Полезные официальные источники:</span><a href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Государственный банк вакансий ↗</a><a href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Временная занятость молодёжи ↗</a><a href="https://minskbrsm.by/direction-info/2" rel="noopener noreferrer" target="_blank">Трудоустройство молодёжи · Минск БРСМ ↗</a><a data-nav="submit" href="#submit">Предложить возможность</a></div>
+<div class="footer-bottom"><span>© ПРОСТАРТ</span><span>Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.</span></div>
+</footer>
+</main>
+<div class="modal-backdrop" hidden="" id="modalBackdrop">
+<section aria-labelledby="modalTitle" aria-modal="true" class="job-modal" role="dialog">
+<button aria-label="Закрыть окно" class="modal-close" id="modalClose" type="button">×</button>
+<div id="modalContent"></div>
+</section>
+</div>
+<div aria-atomic="true" aria-live="polite" class="toast-region" id="toastRegion"></div>
+</body>
+</html>

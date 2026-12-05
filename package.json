@@ -1,0 +1,11 @@
+{
+  "name": "prostart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ПРОСТАРТ — сайт и админ-панель",
+  "scripts": {
+    "start": "node server.js",
+    "set-password": "node set-password.js"
+  },
+  "engines": { "node": ">=18" }
+}

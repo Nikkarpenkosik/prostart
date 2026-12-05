@@ -1,0 +1,249 @@
+(() => {
+  'use strict';
+  /* Все данные выводятся через textContent / DOM — без innerHTML, чтобы текст из заявок не мог выполнить код. */
+  const $ = (s, r = document) => r.querySelector(s);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+  try { const t = localStorage.getItem('prostartTheme') || localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch { /* ignore */ }
+
+  let csrf = '', state = null, tab = 'subs', subFilter = 'pending', me = null, mustChange = false;
+
+  async function api(path, { method = 'GET', body } = {}) {
+    let r;
+    try {
+      r = await fetch('/api/admin' + path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    } catch { throw new Error('Сервер недоступен. Запущен ли node server.js?'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(d.error || 'Ошибка запроса'); e.status = r.status; e.code = d.code; throw e; }
+    return d;
+  }
+  let toastTimer;
+  function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3600); }
+  async function run(btn, fn) {
+    if (btn) btn.disabled = true;
+    try { await fn(); } catch (e) {
+      if (e.status === 401) return showLogin();
+      if (e.code === 'must_change') { mustChange = true; tab = 'pw'; return render(); }
+      toast(e.message, true);
+    } finally { if (btn) btn.disabled = false; }
+  }
+  const imgSrc = u => '/' + u;
+  const fmtDate = iso => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  /* ---------- изображения: уменьшаем в браузере и загружаем ---------- */
+  function fileToDataUrl(file, max = 1600) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return reject(new Error('Нужен файл JPG, PNG или WebP'));
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Не удалось открыть изображение'));
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.86));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  async function uploadFile(file) { const dataUrl = await fileToDataUrl(file); return (await api('/upload', { method: 'POST', body: { dataUrl } })).url; }
+
+  /* ---------- вход / выход ---------- */
+  function showLogin() { csrf = ''; $('#appView').hidden = true; $('#loginView').hidden = false; $('#loginPass').value = ''; $('#loginName').focus(); }
+  async function showApp() {
+    $('#loginView').hidden = true; $('#appView').hidden = false; $('#userName').textContent = me;
+    if (mustChange) { tab = 'pw'; return render(); }
+    await reload();
+  }
+  async function reload() { state = await api('/state'); render(); }
+
+  $('#loginForm').addEventListener('submit', e => {
+    e.preventDefault(); $('#loginError').textContent = '';
+    run(e.submitter, async () => {
+      try {
+        const d = await api('/login', { method: 'POST', body: { login: $('#loginName').value, password: $('#loginPass').value } });
+        csrf = d.csrf; me = d.login; mustChange = d.mustChange; await showApp();
+      } catch (err) { $('#loginError').textContent = err.message; throw Object.assign(new Error(err.message), { status: 0 }); }
+    });
+  });
+  $('#logoutBtn').addEventListener('click', () => run(null, async () => { await api('/logout', { method: 'POST' }); showLogin(); }));
+
+  /* ---------- каркас ---------- */
+  function render() {
+    const pending = state ? state.submissions.filter(s => s.status === 'pending').length : 0;
+    const tabs = mustChange ? [['pw', 'Пароль']] : [['subs', 'Заявки на вакансии'], ['gallery', 'Фотогалерея отрядов'], ['vol', 'Волонтёрские отряды'], ['pw', 'Пароль']];
+    const nav = $('#tabs'); nav.replaceChildren(...tabs.map(([id, label]) => h('button', { class: 'tab' + (tab === id ? ' active' : ''), type: 'button', onclick: () => { tab = id; render(); } }, label, id === 'subs' && pending ? h('span', { class: 'badge' }, pending) : null)));
+    const panel = $('#panel'); panel.replaceChildren();
+    if (tab === 'subs') renderSubs(panel); else if (tab === 'gallery') renderGallery(panel); else if (tab === 'vol') renderSquads(panel); else renderPassword(panel);
+  }
+
+  /* ---------- заявки ---------- */
+  const STATUS = { pending: 'ОЖИДАЕТ ПРОВЕРКИ', approved: 'ОПУБЛИКОВАНО', rejected: 'ОТКЛОНЕНО' };
+  function renderSubs(panel) {
+    const all = state.submissions, counts = { pending: 0, approved: 0, rejected: 0 }; all.forEach(s => counts[s.status]++);
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'МОДЕРАЦИЯ'), h('h2', {}, 'Заявки от организаций'), h('p', { class: 'muted' }, 'Одобренные предложения сразу появляются в каталоге на главной странице.'))));
+    panel.append(h('div', { class: 'chips' }, [['pending', 'Ожидают'], ['approved', 'Опубликованы'], ['rejected', 'Отклонены'], ['all', 'Все']].map(([k, l]) =>
+      h('button', { class: 'chip' + (subFilter === k ? ' active' : ''), type: 'button', onclick: () => { subFilter = k; render(); } }, `${l} · ${k === 'all' ? all.length : counts[k]}`))));
+    const list = all.filter(s => subFilter === 'all' || s.status === subFilter);
+    if (!list.length) return panel.append(h('div', { class: 'empty' }, 'Здесь пока пусто.'));
+    list.forEach(s => panel.append(subCard(s)));
+  }
+  function subCard(s) {
+    const isVac = s.offerType === 'vacancy';
+    let gszOk = false; try { const u = new URL(s.gszUrl); gszOk = u.protocol === 'https:' && u.hostname === 'gsz.gov.by'; } catch { /* нет ссылки */ }
+    const note = h('input', { maxlength: '300', placeholder: 'Комментарий (необязательно)', value: s.note || '' });
+    const check = h('input', { type: 'checkbox', checked: s.checked });
+    const decide = (btn, status) => run(btn, async () => { await api(`/submissions/${s.id}/decision`, { method: 'POST', body: { status, note: note.value, checked: check.checked } }); toast(status === 'approved' ? 'Опубликовано' : status === 'rejected' ? 'Отклонено' : 'Снято с публикации'); await reload(); });
+    return h('article', { class: 'card ' + s.status },
+      h('div', { class: 'meta' }, h('span', { class: 'tag ' + s.status }, STATUS[s.status]), h('span', { class: 'tag' }, isVac ? 'ВАКАНСИЯ' : 'ПРОГРАММА / ИНИЦИАТИВА'), h('span', {}, fmtDate(s.createdAt))),
+      h('h3', {}, s.title),
+      h('div', { class: 'meta' }, h('span', {}, '🏢 ' + s.employer), h('span', {}, '📍 ' + s.city), h('span', {}, '🏷 ' + s.catalogCategory + (s.sphere ? ' · ' + s.sphere : '')), h('span', {}, '💰 ' + s.pay), s.schedule ? h('span', {}, '🕒 ' + s.schedule) : null),
+      h('p', { class: 'desc' }, s.description),
+      s.gszUrl ? h('p', {}, 'Ссылка ГСЗ: ', h('a', { href: s.gszUrl, target: '_blank', rel: 'noopener noreferrer' }, s.gszUrl)) : null,
+      isVac && !gszOk ? h('p', { class: 'warn' }, 'Нет рабочей ссылки на gsz.gov.by — проверь вакансию вручную.') : null,
+      s.status !== 'approved' ? h('div', {},
+        isVac ? h('label', { class: 'check' }, check, 'Я открыл запись в банке вакансий ГСЗ и сверил название, организацию и условия') : null,
+        h('div', { class: 'field', style: 'margin-top:10px' }, note)) : null,
+      s.reviewedBy ? h('p', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, `Решение: ${s.reviewedBy}, ${fmtDate(s.reviewedAt)}${s.note ? ' — ' + s.note : ''}`) : null,
+      h('div', { class: 'actions' },
+        s.status !== 'approved' ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: e => decide(e.currentTarget, 'approved') }, 'Одобрить и опубликовать') : h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: e => decide(e.currentTarget, 'pending') }, 'Снять с публикации'),
+        s.status !== 'rejected' ? h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: e => decide(e.currentTarget, 'rejected') }, 'Отклонить') : null,
+        h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: e => { if (confirm('Удалить заявку навсегда?')) run(e.currentTarget, async () => { await api('/submissions/' + s.id, { method: 'DELETE' }); await reload(); }); } }, 'Удалить')));
+  }
+
+  /* ---------- фотогалерея ---------- */
+  function renderGallery(panel) {
+    const holder = h('div');
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'СТРАНИЦА «ДЕЯТЕЛЬНОСТЬ»'), h('h2', {}, 'Фотогалерея отрядов'), h('p', { class: 'muted' }, 'Фото, название, учреждение и город — так они показываются на сайте.')),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { holder.replaceChildren(galleryForm(null, () => holder.replaceChildren())); } }, '+ Добавить фото')), holder);
+    if (!state.gallery.length) return panel.append(h('div', { class: 'empty' }, 'Фотографий пока нет.'));
+    const grid = h('div', { class: 'gal-grid' });
+    state.gallery.forEach((g, i) => {
+      const slot = h('div', { class: 'gal-item' });
+      const view = () => {
+        slot.replaceChildren(h('img', { src: imgSrc(g.image), alt: g.name, loading: 'lazy' }),
+          h('div', { class: 'gal-body' }, h('small', {}, g.kind), h('h3', {}, g.name), h('p', {}, g.school), h('p', {}, g.city)),
+          h('div', { class: 'gal-tools' },
+            h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === 0, onclick: e => run(e.currentTarget, async () => { await api(`/gallery/${g.id}/move`, { method: 'POST', body: { dir: 'up' } }); await reload(); }) }, '←'),
+            h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === state.gallery.length - 1, onclick: e => run(e.currentTarget, async () => { await api(`/gallery/${g.id}/move`, { method: 'POST', body: { dir: 'down' } }); await reload(); }) }, '→'),
+            h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => { holder.replaceChildren(galleryForm(g, () => holder.replaceChildren())); holder.scrollIntoView({ behavior: 'smooth' }); } }, 'Изменить'),
+            h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: e => { if (confirm(`Удалить «${g.name}» из галереи?`)) run(e.currentTarget, async () => { await api('/gallery/' + g.id, { method: 'DELETE' }); toast('Удалено'); await reload(); }); } }, 'Удалить')));
+      };
+      view(); grid.append(slot);
+    });
+    panel.append(grid);
+  }
+  function galleryForm(item, close) {
+    let uploaded = '';
+    const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+    const prev = h('img', { class: 'preview', alt: '', src: item ? imgSrc(item.image) : null, hidden: !item });
+    file.addEventListener('change', () => { const f = file.files[0]; if (f) fileToDataUrl(f).then(u => { prev.src = u; prev.hidden = false; }).catch(e => toast(e.message, true)); });
+    const kind = h('input', { value: item ? item.kind : 'Студенческий отряд', list: 'kinds', maxlength: '60', required: true });
+    const name = h('input', { value: item ? item.name : '', maxlength: '80', required: true, placeholder: '«Звезда»' });
+    const school = h('input', { value: item ? item.school : 'Гомельский государственный машиностроительный колледж', maxlength: '120', required: true });
+    const city = h('input', { value: item ? item.city : 'Гомель', maxlength: '60', required: true });
+    const form = h('form', { class: 'card form' }, h('h3', {}, item ? 'Изменить фото' : 'Новое фото'),
+      h('datalist', { id: 'kinds' }, h('option', { value: 'Студенческий отряд' }), h('option', { value: 'Студенческий производственный отряд' })),
+      h('div', { class: 'field' }, h('span', {}, item ? 'Заменить фото (необязательно)' : 'Фотография (JPG, PNG, WebP)'), file), prev,
+      h('div', { class: 'grid2' }, field('Тип отряда', kind), field('Название отряда', name), field('Учреждение образования', school), field('Город', city)),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'), h('button', { class: 'btn btn-outline', type: 'button', onclick: close }, 'Отмена')));
+    form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {
+      if (!item && !file.files[0]) throw new Error('Выбери фотографию');
+      const body = { kind: kind.value, name: name.value, school: school.value, city: city.value, image: item ? item.image : '' };
+      if (file.files[0]) body.image = await uploadFile(file.files[0]);
+      await api(item ? '/gallery/' + item.id : '/gallery', { method: item ? 'PUT' : 'POST', body }); toast('Сохранено'); await reload();
+    }); });
+    return form;
+  }
+  const field = (label, input, cls) => h('label', { class: 'field ' + (cls || '') }, h('span', {}, label), input);
+
+  /* ---------- волонтёрские отряды ---------- */
+  function renderSquads(panel) {
+    const holder = h('div');
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'ВКЛАДКА «ВОЛОНТЁРСТВО»'), h('h2', {}, 'Волонтёрские отряды'), h('p', { class: 'muted' }, 'Карточки отрядов в том порядке, в котором они показываются на сайте.')),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => holder.replaceChildren(squadForm(null, () => holder.replaceChildren())) }, '+ Добавить отряд')), holder);
+    if (!state.volunteers.length) return panel.append(h('div', { class: 'empty' }, 'Отрядов пока нет.'));
+    state.volunteers.forEach((v, i) => panel.append(h('article', { class: 'card' },
+      h('div', { class: 'meta' }, h('span', { class: 'tag' }, v.abbr), h('span', {}, '📍 ' + v.city), v.count ? h('span', {}, `👥 ${v.count}`) : null, h('span', {}, `🖼 фото: ${(v.photos || []).length}`), h('span', {}, `акций: ${(v.actions || []).length}`)),
+      h('h3', {}, v.title), h('p', { class: 'muted' }, v.school),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === 0, onclick: e => run(e.currentTarget, async () => { await api(`/volunteers/${v.id}/move`, { method: 'POST', body: { dir: 'up' } }); await reload(); }) }, '↑ Выше'),
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === state.volunteers.length - 1, onclick: e => run(e.currentTarget, async () => { await api(`/volunteers/${v.id}/move`, { method: 'POST', body: { dir: 'down' } }); await reload(); }) }, '↓ Ниже'),
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => { holder.replaceChildren(squadForm(v, () => holder.replaceChildren())); holder.scrollIntoView({ behavior: 'smooth' }); } }, 'Изменить'),
+        h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: e => { if (confirm(`Удалить отряд «${v.title}»?`)) run(e.currentTarget, async () => { await api('/volunteers/' + v.id, { method: 'DELETE' }); toast('Удалено'); await reload(); }); } }, 'Удалить')))));
+  }
+  function squadForm(v, close) {
+    const abbr = h('input', { value: v ? v.abbr : '', maxlength: '12', required: true, placeholder: 'ГГМК' });
+    const city = h('input', { value: v ? v.city : 'Гомель', maxlength: '60', required: true });
+    const title = h('input', { value: v ? v.title : '', maxlength: '120', required: true, placeholder: 'Волонтёрский отряд «Доброе сердце»' });
+    const school = h('input', { value: v ? v.school : '', maxlength: '120', required: true, placeholder: 'Название учреждения образования' });
+    const count = h('input', { type: 'number', min: '0', max: '100000', value: v && v.count ? v.count : '' });
+    const desc = h('textarea', { maxlength: '600' }); desc.value = v ? v.description : '';
+    let photos = v ? [...(v.photos || [])] : [];
+    const photoBox = h('div', { class: 'photos' });
+    const drawPhotos = () => photoBox.replaceChildren(...photos.map((p, i) => h('div', { class: 'photo' }, h('img', { src: imgSrc(p), alt: '' }), h('button', { type: 'button', title: 'Убрать', onclick: () => { photos.splice(i, 1); drawPhotos(); } }, '×'))));
+    drawPhotos();
+    const pick = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+    pick.addEventListener('change', () => run(null, async () => {
+      for (const f of [...pick.files]) { if (photos.length >= 8) { toast('Не больше 8 фото', true); break; } photos.push(await uploadFile(f)); drawPhotos(); }
+      pick.value = '';
+    }));
+    const actBox = h('div', { class: 'form' }); let acts = v ? v.actions.map(a => ({ ...a })) : [];
+    const drawActs = () => actBox.replaceChildren(...acts.map((a, i) => {
+      const bind = (k, ph, max) => h('input', { value: a[k] || '', placeholder: ph, maxlength: String(max), oninput: e => { a[k] = e.target.value; } });
+      return h('div', { class: 'act-row' }, bind('tag', 'Метка (АКЦИЯ)', 40), bind('title', 'Название акции', 120), bind('text', 'Описание', 300),
+        h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: () => { acts.splice(i, 1); drawActs(); } }, 'Убрать'),
+        h('div', { class: 'full grid2' }, bind('link', 'Ссылка на публикацию (необязательно)', 300), bind('linkText', 'Текст ссылки', 60)));
+    }));
+    drawActs();
+    const form = h('form', { class: 'card form' }, h('h3', {}, v ? 'Изменить отряд' : 'Новый волонтёрский отряд'),
+      h('div', { class: 'grid2' }, field('Аббревиатура учреждения', abbr), field('Город', city), field('Название отряда', title), field('Учреждение образования', school), field('Число волонтёров (необязательно)', count)),
+      field('Описание', desc),
+      h('div', { class: 'field' }, h('span', {}, 'Фотографии отряда (до 8)'), photoBox, pick),
+      h('div', { class: 'field' }, h('span', {}, 'Акции и инициативы'), actBox, h('div', { class: 'actions' }, h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => { if (acts.length < 8) { acts.push({}); drawActs(); } } }, '+ Добавить акцию'))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'), h('button', { class: 'btn btn-outline', type: 'button', onclick: close }, 'Отмена')));
+    form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {
+      const body = { abbr: abbr.value, city: city.value, title: title.value, school: school.value, count: count.value, description: desc.value, photos, actions: acts.filter(a => (a.title || '').trim()) };
+      await api(v ? '/volunteers/' + v.id : '/volunteers', { method: v ? 'PUT' : 'POST', body }); toast('Сохранено'); await reload();
+    }); });
+    return form;
+  }
+
+  /* ---------- пароль ---------- */
+  function renderPassword(panel) {
+    const cur = h('input', { type: 'password', autocomplete: 'current-password', required: true, maxlength: '128' });
+    const n1 = h('input', { type: 'password', autocomplete: 'new-password', required: true, maxlength: '128' });
+    const n2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, maxlength: '128' });
+    const form = h('form', { class: 'card form', style: 'max-width:480px' }, h('h3', {}, 'Смена пароля'),
+      mustChange ? h('p', { class: 'warn' }, 'Это первый вход. Задай свой пароль, чтобы продолжить.') : null,
+      h('p', { class: 'muted' }, 'Не короче 10 символов, буквы и цифры.'), field('Текущий пароль', cur), field('Новый пароль', n1), field('Повтори новый пароль', n2),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сменить пароль')));
+    form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {
+      if (n1.value !== n2.value) throw new Error('Новые пароли не совпадают');
+      await api('/password', { method: 'POST', body: { current: cur.value, next: n1.value } });
+      toast('Пароль изменён'); mustChange = false; tab = 'subs'; form.reset(); await reload();
+    }); });
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'АККАУНТ'), h('h2', {}, 'Безопасность'))), form);
+  }
+
+  /* ---------- старт ---------- */
+  (async () => {
+    try { const d = await api('/me'); csrf = d.csrf; me = d.login; mustChange = d.mustChange; await showApp(); }
+    catch (e) { showLogin(); if (e.status !== 401) $('#loginError').textContent = e.message; }
+  })();
+})();
