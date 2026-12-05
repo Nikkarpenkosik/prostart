@@ -22,7 +22,7 @@
   async function api(path, { method = 'GET', body } = {}) {
     let r;
     try {
-      r = await fetch('/api/admin' + path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      r = await fetch('../api/admin' + path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
     } catch { throw new Error('Сервер недоступен. Запущен ли node server.js?'); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error || 'Ошибка запроса'); e.status = r.status; e.code = d.code; throw e; }
@@ -38,7 +38,7 @@
       toast(e.message, true);
     } finally { if (btn) btn.disabled = false; }
   }
-  const imgSrc = u => '/' + u;
+  const imgSrc = u => (/^(data:|https?:)/.test(u) ? u : '../' + u);
   const fmtDate = iso => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   /* ---------- изображения: уменьшаем в браузере и загружаем ---------- */
