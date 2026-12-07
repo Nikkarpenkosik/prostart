@@ -12,11 +12,12 @@
   const fail = (status, message) => Object.assign(new Error(message), { status });
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const clone = x => JSON.parse(JSON.stringify(x));
-  function seed() { const s = window.SEED_CONTENT || { gallery: [], volunteers: [] }; return { gallery: clone(s.gallery), volunteers: clone(s.volunteers), submissions: [] }; }
-  function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.gallery && d.volunteers && d.submissions) return d; } catch { /* пусто */ } return seed(); }
+  function seed() { const s = window.SEED_CONTENT || { gallery: [], volunteers: [] }; return { gallery: clone(s.gallery), volunteers: clone(s.volunteers), documents: clone(s.documents || []), explanations: [], submissions: [] }; }
+  function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.gallery && d.volunteers && d.submissions) { if (!d.documents) d.documents = clone((window.SEED_CONTENT || {}).documents || []); if (!d.explanations) d.explanations = []; return d; } } catch { /* пусто */ } return seed(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw fail(507, 'Память браузера заполнена. Нажми «Сбросить демо» вверху.'); } }
   const str = (v, max, label, req) => { const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if (req && !s) throw fail(400, `${label}: обязательное поле`); if (s.length > max) throw fail(400, `${label}: не длиннее ${max} символов`); return s; };
   const url = (v, label) => { const s = str(v, 300, label); if (!s) return ''; try { const u = new URL(s); if (!/^https?:$/.test(u.protocol)) throw 0; return u.href; } catch { throw fail(400, `${label}: некорректная ссылка`); } };
+  const aiKey = t => String(t).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const authed = () => sessionStorage.getItem(SKEY) === '1';
 
   function shrink(dataUrl, max = 900, q = 0.72) {
@@ -35,6 +36,10 @@
     const image = b.image || (old && old.image); if (!image) throw fail(400, 'Фото: обязательное поле');
     return { id: old ? old.id : uid(), image, kind: str(b.kind, 60, 'Тип отряда', 1), name: str(b.name, 80, 'Название отряда', 1), school: str(b.school, 120, 'Учреждение образования', 1), city: str(b.city, 60, 'Город', 1) };
   }
+  function doc(b, old) {
+    const link = url(b.link, 'Ссылка'); if (!b.file && !link) throw fail(400, 'Загрузи PDF или укажи ссылку на документ');
+    return { id: old ? old.id : uid(), label: str(b.label, 60, 'Метка'), title: str(b.title, 200, 'Название документа', 1), description: String(b.description || '').trim().slice(0, 700), file: b.file || '', preview: b.preview || '', link, linkText: link ? (str(b.linkText, 40, 'Текст ссылки') || 'Источник ↗') : '' };
+  }
   function squad(b, old) {
     const acts = Array.isArray(b.actions) ? b.actions : [], photos = Array.isArray(b.photos) ? b.photos : [];
     if (acts.length > 8 || photos.length > 8) throw fail(400, 'Не больше 8 акций и 8 фотографий');
@@ -52,7 +57,13 @@
   }
 
   async function handle(method, route, b) {
-    if (route === 'public' && method === 'GET') return { gallery: db.gallery, volunteers: db.volunteers, vacancies: db.submissions.filter(s => s.status === 'approved').map(pubVacancy) };
+    let m0;
+    if (route === 'public' && method === 'GET') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, vacancies: db.submissions.filter(s => s.status === 'approved').map(pubVacancy) };
+    if (route === 'ai/explain' && method === 'POST') {
+      const title = str(b.title, 100, 'Название', 1), key = aiKey(title), hit = (db.explanations || []).find(x => x.key === key);
+      if (hit) return { text: hit.text, source: hit.source };
+      return { text: `ДЕМО-РЕЖИМ. Здесь был бы ответ ИИ про работу «${title}»: на настоящем сервере он коротко и простым языком объяснит, что делает человек на этой работе, какие навыки нужны и на что обратить внимание.`, source: 'ai' };
+    }
     if (route === 'submissions' && method === 'POST') { const it = submission(b); if (it) { db.submissions.unshift(it); save(); } return { ok: true }; }
     if (route === 'admin/login' && method === 'POST') {
       if (String(b.login).trim().toLowerCase() !== DEMO_LOGIN || b.password !== DEMO_PASS) throw fail(401, 'Неверный логин или пароль');
@@ -63,9 +74,27 @@
     if (!authed()) throw fail(401, 'Нужен вход');
     if (route === 'admin/logout') { sessionStorage.removeItem(SKEY); return { ok: true }; }
     if (route === 'admin/password') throw fail(400, 'В демо-режиме смена пароля отключена');
-    if (route === 'admin/state') return { gallery: db.gallery, volunteers: db.volunteers, submissions: db.submissions, categories: CATS };
+    if (route === 'admin/state') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, explanations: db.explanations, aiEnabled: false, submissions: db.submissions, categories: CATS };
     if (route === 'admin/upload') { const u = await shrink(b.dataUrl); return { url: u }; }
+    if (route === 'admin/explanations' && method === 'POST') {
+      const title = str(b.title, 100, 'Название работы', 1), text = str(b.text, 1200, 'Пояснение', 1), key = aiKey(title);
+      if (text.length < 20) throw fail(400, 'Пояснение слишком короткое'); if (db.explanations.some(x => x.key === key)) throw fail(400, 'Пояснение для этой работы уже есть — измени его в списке');
+      const it = { id: uid(), key, title, text, source: 'manual', createdAt: new Date().toISOString() }; db.explanations.unshift(it); save(); return it;
+    }
+    if ((m0 = /^admin\/explanations\/([^/]+)$/.exec(route))) {
+      const i = db.explanations.findIndex(x => x.id === m0[1]); if (i < 0) throw fail(404, 'Не найдено');
+      if (method === 'PUT') { const text = str(b.text, 1200, 'Пояснение', 1); if (text.length < 20) throw fail(400, 'Пояснение слишком короткое'); Object.assign(db.explanations[i], { text, source: 'manual' }); save(); return db.explanations[i]; }
+      if (method === 'DELETE') { db.explanations.splice(i, 1); save(); return { ok: true }; }
+    }
+    if (route === 'admin/upload-doc') { if (!/^data:application\/pdf;base64,/.test(b.dataUrl || '')) throw fail(400, 'Нужен файл в формате PDF'); if (b.dataUrl.length > 2000000) throw fail(400, 'В демо-режиме PDF не больше 1,5 МБ'); return { url: b.dataUrl }; }
     let m;
+    if (route === 'admin/documents' && method === 'POST') { const it = doc(b); db.documents.push(it); save(); return it; }
+    if ((m = /^admin\/documents\/([^/]+)(\/move)?$/.exec(route))) {
+      const i = db.documents.findIndex(x => x.id === m[1]); if (i < 0) throw fail(404, 'Не найдено');
+      if (m[2]) { move(db.documents, m[1], b.dir); save(); return { ok: true }; }
+      if (method === 'PUT') { db.documents[i] = doc(b, db.documents[i]); save(); return db.documents[i]; }
+      if (method === 'DELETE') { db.documents.splice(i, 1); save(); return { ok: true }; }
+    }
     if (route === 'admin/gallery' && method === 'POST') { const it = gallery(b); db.gallery.push(it); save(); return it; }
     if ((m = /^admin\/gallery\/([^/]+)(\/move)?$/.exec(route))) {
       const i = db.gallery.findIndex(x => x.id === m[1]); if (i < 0) throw fail(404, 'Не найдено');
@@ -106,7 +135,7 @@
 
   window.fetch = async function (input, init) {
     const u = typeof input === 'string' ? input : input.url;
-    const m = /(?:^|\/)api\/(public|submissions|admin\/[^?]*)(?:\?.*)?$/.exec(u);
+    const m = /(?:^|\/)api\/(public|submissions|ai\/explain|admin\/[^?]*)(?:\?.*)?$/.exec(u);
     if (!m) return realFetch(input, init);
     if (!active) {
       try { const r = await realFetch(input, init); if ((r.headers.get('content-type') || '').includes('json')) return r; } catch { /* сервера нет */ }

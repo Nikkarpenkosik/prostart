@@ -109,7 +109,7 @@
   function getApplications(){try{return JSON.parse(localStorage.getItem('prostartApplications')||'[]')}catch{return[]}}
   function saveApplication(item){const a=getApplications();if(!a.some(x=>x.id===item.id)){a.unshift({...item,date:new Date().toLocaleDateString('ru-RU')});localStorage.setItem('prostartApplications',JSON.stringify(a));}updateCount();}
   function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
-  function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;openModal(`<div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`, 'vacancy-modal');$('#applyJob').addEventListener('click',()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast('Вакансия добавлена в «Мои отклики»');});}
+  function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`, 'vacancy-modal');$('#applyJob').addEventListener('click',()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast('Вакансия добавлена в «Мои отклики»');});}
   document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(b)openJob(b.dataset.job);});
   function renderApplications(){const a=getApplications(),list=$('#applicationsList');if(!list)return;list.innerHTML=a.map(x=>`<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p></div><button class="text-button" data-remove-app="${esc(x.id)}">Удалить</button></article>`).join('');$('#applicationsEmpty').hidden=!!a.length;$('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;}
   document.addEventListener('click',e=>{const b=e.target.closest('[data-remove-app]');if(!b)return;localStorage.setItem('prostartApplications',JSON.stringify(getApplications().filter(x=>x.id!==b.dataset.removeApp)));renderApplications();updateCount();});
@@ -120,7 +120,7 @@
   const profileGrid=$('#detachmentGrid');
   if(profileGrid) profileGrid.innerHTML=profiles.map(p=>`<button class="detachment-card accent-${esc(p.accent||'green')}" data-profile="${esc(p.id)}" data-count="${esc(p.count)}" type="button"><span class="detachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[p.icon]||icons.users}</svg></span><span class="detachment-copy"><b>${esc(p.title)}</b><span>${esc(p.subtitle||'')}</span><small>${esc(p.description||'')}</small><span class="small-link">Смотреть вакансии <b>→</b></span></span></button>`).join('');
   function openProfile(id){const p=profiles.find(x=>x.id===id);if(!p)return;const list=detachmentJobs.filter(v=>v.profile===id);
-    const cards=list.length?list.map(v=>`<article class="det-vacancy"><div class="det-vacancy-top"><span>СТУДЕНЧЕСКИЙ ОТРЯД · 2026</span><span>${esc(v.places||'')} мест</span></div><h3>${esc(v.work)}</h3><p class="det-vacancy-org">${esc(v.organization)}</p><div class="det-vacancy-facts"><div><small>МИНИМАЛЬНЫЙ ВОЗРАСТ</small><b>${esc(v.minimumAge||'Уточняется организацией')}</b></div><div><small>СРОК РАБОТЫ</small><b>${esc(v.duration||v.period||'Уточняется организацией')}</b></div></div><div class="det-vacancy-footer"><span>Период: ${esc(v.period||'уточняется')}</span><button class="button button-primary" data-det-apply="${esc(v.id)}" type="button">Откликнуться <span>→</span></button></div></article>`).join(''):`<div class="profile-empty"><div class="empty-mark">✦</div><h3>Набор по этому направлению пока не опубликован</h3><p>Следи за обновлениями штаба БРСМ и колледжа.</p></div>`;
+    const cards=list.length?list.map(v=>`<article class="det-vacancy"><div class="det-vacancy-top"><span>СТУДЕНЧЕСКИЙ ОТРЯД · 2026</span><span>${esc(v.places||'')} мест</span><button class="ask-ai" data-ask-ai="${esc(v.work)}" data-ai-cat="Студенческие отряды" type="button">✨ Спросить у ИИ</button></div><h3>${esc(v.work)}</h3><div class="ai-answer" hidden></div><p class="det-vacancy-org">${esc(v.organization)}</p><div class="det-vacancy-facts"><div><small>МИНИМАЛЬНЫЙ ВОЗРАСТ</small><b>${esc(v.minimumAge||'Уточняется организацией')}</b></div><div><small>СРОК РАБОТЫ</small><b>${esc(v.duration||v.period||'Уточняется организацией')}</b></div></div><div class="det-vacancy-footer"><span>Период: ${esc(v.period||'уточняется')}</span><button class="button button-primary" data-det-apply="${esc(v.id)}" type="button">Откликнуться <span>→</span></button></div></article>`).join(''):`<div class="profile-empty"><div class="empty-mark">✦</div><h3>Набор по этому направлению пока не опубликован</h3><p>Следи за обновлениями штаба БРСМ и колледжа.</p></div>`;
     openModal(`<div class="profile-modal-head"><span class="profile-modal-icon"><svg viewBox="0 0 24 24">${icons[p.icon]||icons.users}</svg></span><div><div class="modal-kicker">НАПРАВЛЕНИЕ ${esc(p.count||'')}</div><h2 id="modalTitle">${esc(p.title)}</h2><p>${esc(p.description||'')}</p></div></div><div class="profile-modal-toolbar"><b>Вакансии направления</b><span>${list.length} ${plural(list.length,['предложение','предложения','предложений'])}</span></div><div class="det-vacancy-list">${cards}</div><p class="profile-source-note">Перечень рабочих мест сформирован по документу Гомельского горисполкома на 2026 год. Возрастной допуск и точную продолжительность смены необходимо подтвердить у принимающей организации.</p>`, 'detachment-modal');
   }
   profileGrid?.addEventListener('click',e=>{const b=e.target.closest('[data-profile]');if(b)openProfile(b.dataset.profile);});
@@ -153,16 +153,48 @@
       </article>`;
     }).join('');
   }
+  // «Спросить у ИИ»: короткое пояснение профессии. Ответ готовит сервер (ключ ИИ на сайте не хранится).
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-ask-ai]');if(!b||b.disabled)return;
+    const root=b.closest('.det-vacancy,.job-modal'),panel=root&&root.querySelector('.ai-answer');if(!panel)return;
+    if(!panel.hidden&&panel.dataset.state==='done'){panel.hidden=true;return;}
+    panel.hidden=false;panel.dataset.state='loading';panel.className='ai-answer';panel.textContent='ИИ думает…';b.disabled=true;
+    try{
+      const r=await fetch('api/ai/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:b.dataset.askAi,category:b.dataset.aiCat||''})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'ИИ сейчас недоступен');
+      panel.replaceChildren(...String(d.text).split(/\n+/).filter(Boolean).map(t=>{const p=document.createElement('p');p.textContent=t;return p;}));
+      const n=document.createElement('small');n.className='ai-note';n.textContent=d.source==='manual'?'Пояснение проверено модератором. Условия работы уточняй у организатора.':'Пояснение подготовлено ИИ и может содержать неточности. Условия работы уточняй у организатора.';panel.append(n);
+      panel.dataset.state='done';
+    }catch(err){panel.className='ai-answer ai-error';panel.dataset.state='error';panel.textContent=err instanceof TypeError?'Не удалось связаться с сервером. Попробуй позже.':err.message;}
+    finally{b.disabled=false;}
+  });
+
+  // Нормативная база: список документов (с сервера или из data/seed-content.js).
+  function fileAttrs(u){return /^data:/.test(u)?`href="#" data-src="${esc(u)}"`:`href="${esc(u)}"`;}
+  function renderDocuments(items){
+    const box=$('#documentList');if(!box)return;
+    box.innerHTML=(items||[]).map(d=>{
+      const scan=d.preview?(d.file?`<a class="scan-link" ${fileAttrs(d.file)} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF"><img class="scan-image" src="${esc(d.preview)}" alt="Скан: ${esc(d.title)}" loading="lazy"/></a>`:`<img class="scan-image" src="${esc(d.preview)}" alt="" loading="lazy"/>`):'<div class="scan-placeholder">PDF</div>';
+      const btns=[d.file?`<a class="button button-primary" ${fileAttrs(d.file)} target="_blank" rel="noopener noreferrer">Открыть PDF ↗</a><a class="button button-outline" ${fileAttrs(d.file)} download data-name="${esc((d.title||'document').slice(0,60))}.pdf">Скачать</a>`:'',
+        d.link?`<a class="button ${d.file?'button-outline':'button-primary'}" href="${esc(safeHref(d.link))}" target="_blank" rel="noopener noreferrer">${esc(d.linkText||'Источник ↗')}</a>`:''].join('');
+      return `<article class="document-card"><div class="document-scan">${scan}</div><div>${d.label?`<span class="eyebrow">${esc(d.label)}</span>`:''}<h2>${esc(d.title)}</h2>${d.description?`<p>${esc(d.description)}</p>`:''}<div class="document-actions">${btns}</div></div></article>`;
+    }).join('');
+  }
+  $('#documentList')?.addEventListener('click',e=>{
+    const a=e.target.closest('a[data-src]');if(!a)return;e.preventDefault();
+    fetch(a.dataset.src).then(r=>r.blob()).then(b=>{const u=URL.createObjectURL(b);if(a.hasAttribute('download')){const t=document.createElement('a');t.href=u;t.download=a.dataset.name||'document.pdf';t.click();}else window.open(u,'_blank');});
+  });
   function loadContent(){
     const seed=window.SEED_CONTENT||{gallery:[],volunteers:[]};
     fetch('api/public',{headers:{Accept:'application/json'}})
       .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw new Error('no api');return r.json();})
       .then(d=>{
-        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);
+        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderDocuments(d.documents);
         const add=(d.vacancies||[]).filter(v=>!jobs.some(x=>x.id===v.id));
         if(add.length){jobs.push(...add);fillFilters();renderJobs();}
       })
-      .catch(()=>{renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);});
+      .catch(()=>{renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);renderDocuments(seed.documents);});
   }
   loadContent();
 

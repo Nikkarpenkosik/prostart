@@ -61,6 +61,14 @@
       fr.readAsDataURL(file);
     });
   }
+  function pdfToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      if (file.type !== 'application/pdf') return reject(new Error('Нужен файл в формате PDF'));
+      if (file.size > 8 * 1024 * 1024) return reject(new Error('PDF больше 8 МБ'));
+      const fr = new FileReader(); fr.onerror = () => reject(new Error('Не удалось прочитать файл')); fr.onload = () => resolve(fr.result); fr.readAsDataURL(file);
+    });
+  }
+  async function uploadPdf(file) { return (await api('/upload-doc', { method: 'POST', body: { dataUrl: await pdfToDataUrl(file) } })).url; }
   async function uploadFile(file) { const dataUrl = await fileToDataUrl(file); return (await api('/upload', { method: 'POST', body: { dataUrl } })).url; }
 
   /* ---------- вход / выход ---------- */
@@ -86,10 +94,10 @@
   /* ---------- каркас ---------- */
   function render() {
     const pending = state ? state.submissions.filter(s => s.status === 'pending').length : 0;
-    const tabs = mustChange ? [['pw', 'Пароль']] : [['subs', 'Заявки на вакансии'], ['gallery', 'Фотогалерея отрядов'], ['vol', 'Волонтёрские отряды'], ['pw', 'Пароль']];
+    const tabs = mustChange ? [['pw', 'Пароль']] : [['subs', 'Заявки на вакансии'], ['gallery', 'Фотогалерея отрядов'], ['vol', 'Волонтёрские отряды'], ['docs', 'Нормативная база'], ['ai', 'Пояснения ИИ'], ['pw', 'Пароль']];
     const nav = $('#tabs'); nav.replaceChildren(...tabs.map(([id, label]) => h('button', { class: 'tab' + (tab === id ? ' active' : ''), type: 'button', onclick: () => { tab = id; render(); } }, label, id === 'subs' && pending ? h('span', { class: 'badge' }, pending) : null)));
     const panel = $('#panel'); panel.replaceChildren();
-    if (tab === 'subs') renderSubs(panel); else if (tab === 'gallery') renderGallery(panel); else if (tab === 'vol') renderSquads(panel); else renderPassword(panel);
+    if (tab === 'subs') renderSubs(panel); else if (tab === 'gallery') renderGallery(panel); else if (tab === 'vol') renderSquads(panel); else if (tab === 'docs') renderDocs(panel); else if (tab === 'ai') renderAi(panel); else renderPassword(panel);
   }
 
   /* ---------- заявки ---------- */
@@ -221,6 +229,75 @@
       const body = { abbr: abbr.value, city: city.value, title: title.value, school: school.value, count: count.value, description: desc.value, photos, actions: acts.filter(a => (a.title || '').trim()) };
       await api(v ? '/volunteers/' + v.id : '/volunteers', { method: v ? 'PUT' : 'POST', body }); toast('Сохранено'); await reload();
     }); });
+    return form;
+  }
+
+  /* ---------- нормативная база ---------- */
+  function renderDocs(panel) {
+    const holder = h('div');
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'ВКЛАДКА «НОРМАТИВНАЯ БАЗА»'), h('h2', {}, 'Документы'), h('p', { class: 'muted' }, 'Постановления, указы и ссылки на законодательство в том порядке, в котором они показываются на сайте.')),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => holder.replaceChildren(docForm(null, () => holder.replaceChildren())) }, '+ Добавить документ')), holder);
+    if (!state.documents.length) return panel.append(h('div', { class: 'empty' }, 'Документов пока нет.'));
+    state.documents.forEach((d, i) => panel.append(h('article', { class: 'card' },
+      h('div', { class: 'meta' }, d.label ? h('span', { class: 'tag' }, d.label) : null, d.file ? h('span', {}, '📄 PDF загружен') : null, d.preview ? h('span', {}, '🖼 есть превью') : null, d.link ? h('span', {}, '🔗 есть ссылка') : null),
+      h('h3', {}, d.title), d.description ? h('p', { class: 'muted' }, d.description.length > 160 ? d.description.slice(0, 157) + '…' : d.description) : null,
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === 0, onclick: e => run(e.currentTarget, async () => { await api(`/documents/${d.id}/move`, { method: 'POST', body: { dir: 'up' } }); await reload(); }) }, '↑ Выше'),
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', disabled: i === state.documents.length - 1, onclick: e => run(e.currentTarget, async () => { await api(`/documents/${d.id}/move`, { method: 'POST', body: { dir: 'down' } }); await reload(); }) }, '↓ Ниже'),
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => { holder.replaceChildren(docForm(d, () => holder.replaceChildren())); holder.scrollIntoView({ behavior: 'smooth' }); } }, 'Изменить'),
+        h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: e => { if (confirm(`Удалить документ «${d.title}»?`)) run(e.currentTarget, async () => { await api('/documents/' + d.id, { method: 'DELETE' }); toast('Удалено'); await reload(); }); } }, 'Удалить')))));
+  }
+  function docForm(d, close) {
+    let file = d ? d.file : '', preview = d ? d.preview : '';
+    const label = h('input', { value: d ? d.label : '', maxlength: '60', placeholder: 'ПОСТАНОВЛЕНИЕ' });
+    const title = h('input', { value: d ? d.title : '', maxlength: '200', required: true, placeholder: 'Постановление Министерства образования … от … № …' });
+    const desc = h('textarea', { maxlength: '700' }); desc.value = d ? d.description : '';
+    const link = h('input', { type: 'url', value: d ? d.link : '', maxlength: '300', placeholder: 'https://… (необязательно)' });
+    const linkText = h('input', { value: d ? d.linkText : '', maxlength: '40', placeholder: 'Текст на сайте ↗' });
+    const fileState = h('p', { class: 'muted' }, file ? 'PDF уже загружен. Выбери новый файл, чтобы заменить.' : 'PDF не загружен.');
+    const pdfInput = h('input', { type: 'file', accept: 'application/pdf' });
+    pdfInput.addEventListener('change', () => run(null, async () => { if (!pdfInput.files[0]) return; file = await uploadPdf(pdfInput.files[0]); fileState.textContent = '✓ PDF загружен: ' + pdfInput.files[0].name; toast('PDF загружен'); }));
+    const prevImg = h('img', { class: 'preview', alt: '', src: preview ? imgSrc(preview) : null, hidden: !preview });
+    const prevInput = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+    prevInput.addEventListener('change', () => run(null, async () => { if (!prevInput.files[0]) return; preview = await uploadFile(prevInput.files[0]); prevImg.src = imgSrc(preview); prevImg.hidden = false; toast('Превью загружено'); }));
+    const form = h('form', { class: 'card form' }, h('h3', {}, d ? 'Изменить документ' : 'Новый документ'),
+      h('div', { class: 'grid2' }, field('Метка над названием', label), field('Название документа', title)),
+      field('Описание', desc),
+      h('div', { class: 'field' }, h('span', {}, 'PDF-файл (до 8 МБ)'), pdfInput, fileState),
+      h('div', { class: 'field' }, h('span', {}, 'Превью — картинка первой страницы (необязательно)'), prevInput, prevImg),
+      h('div', { class: 'grid2' }, field('Ссылка на текст документа (необязательно)', link), field('Подпись кнопки со ссылкой', linkText)),
+      h('p', { class: 'muted' }, 'Нужен хотя бы PDF или ссылка.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'), h('button', { class: 'btn btn-outline', type: 'button', onclick: close }, 'Отмена')));
+    form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {
+      await api(d ? '/documents/' + d.id : '/documents', { method: d ? 'PUT' : 'POST', body: { label: label.value, title: title.value, description: desc.value, file, preview, link: link.value, linkText: linkText.value } });
+      toast('Сохранено'); await reload();
+    }); });
+    return form;
+  }
+
+  /* ---------- пояснения ИИ ---------- */
+  function renderAi(panel) {
+    const holder = h('div');
+    panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'КНОПКА «СПРОСИТЬ У ИИ»'), h('h2', {}, 'Пояснения профессий'),
+      h('p', { class: 'muted' }, 'Когда подросток впервые спрашивает про работу, ИИ пишет пояснение, и оно сохраняется здесь. Исправь неточный текст: после правки он помечается как «проверено модератором».')),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => holder.replaceChildren(aiForm()) }, '+ Добавить вручную')), holder);
+    panel.append(h('p', { class: state.aiEnabled ? 'muted' : 'warn' }, state.aiEnabled ? '✓ ИИ подключён: новые вопросы обрабатываются автоматически.' : 'ИИ не подключён (на сервере нет ключа DEEPSEEK_API_KEY). Работают только пояснения из этого списка.'));
+    if (!state.explanations.length) return panel.append(h('div', { class: 'empty' }, 'Пояснений пока нет. Они появятся, когда посетители начнут нажимать «Спросить у ИИ».'));
+    state.explanations.forEach(x => {
+      const ta = h('textarea', { maxlength: '1200', style: 'min-height:100px' }); ta.value = x.text;
+      panel.append(h('article', { class: 'card ' + (x.source === 'manual' ? 'approved' : 'pending') },
+        h('div', { class: 'meta' }, h('span', { class: 'tag ' + (x.source === 'manual' ? 'approved' : 'pending') }, x.source === 'manual' ? 'ПРОВЕРЕНО МОДЕРАТОРОМ' : 'СОЗДАНО ИИ'), h('span', {}, fmtDate(x.createdAt))),
+        h('h3', {}, x.title), h('div', { class: 'field', style: 'margin-top:10px' }, ta),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: e => run(e.currentTarget, async () => { await api('/explanations/' + x.id, { method: 'PUT', body: { text: ta.value } }); toast('Сохранено'); await reload(); }) }, 'Сохранить правку'),
+          h('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: e => { if (confirm('Удалить пояснение? ИИ создаст новое при следующем вопросе.')) run(e.currentTarget, async () => { await api('/explanations/' + x.id, { method: 'DELETE' }); await reload(); }); } }, 'Удалить'))));
+    });
+  }
+  function aiForm() {
+    const title = h('input', { maxlength: '100', required: true, placeholder: 'Например, Разнорабочий' }); const text = h('textarea', { maxlength: '1200', required: true });
+    const form = h('form', { class: 'card form' }, h('h3', {}, 'Новое пояснение'), field('Название работы (как в вакансии)', title), field('Пояснение (3–4 предложения простым языком)', text),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить')));
+    form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => { await api('/explanations', { method: 'POST', body: { title: title.value, text: text.value } }); toast('Сохранено'); await reload(); }); });
     return form;
   }
 
