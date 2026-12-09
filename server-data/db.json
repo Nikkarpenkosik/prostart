@@ -1,6 +1,22 @@
 {
   "gallery": [
     {
+      "id": "ggmk-dsk-6493",
+      "kind": "Студенческий производственный отряд",
+      "name": "Отряд ГГМК на «Гомельском ДСК»",
+      "school": "Гомельский государственный машиностроительный колледж · ОАО «Гомельский ДСК», 14.07.2025",
+      "city": "Гомель",
+      "image": "assets/squads/ggmk-dsk-6493.jpg"
+    },
+    {
+      "id": "ggmk-dsk-6473",
+      "kind": "Студенческий производственный отряд",
+      "name": "Отряд ГГМК на «Гомельском ДСК»",
+      "school": "Гомельский государственный машиностроительный колледж · ОАО «Гомельский ДСК», 14.07.2025",
+      "city": "Гомель",
+      "image": "assets/squads/ggmk-dsk-6473.jpg"
+    },
+    {
       "id": "g3",
       "kind": "Студенческий производственный отряд",
       "name": "«Звездопад»",
@@ -47,6 +63,114 @@
       "school": "Гомельский государственный машиностроительный колледж",
       "city": "Гомель",
       "image": "assets/squads/mashinostroitel.webp"
+    },
+    {
+      "id": "srcbrsu1",
+      "kind": "Педагогический студенческий отряд",
+      "name": "«Наше лето» имени Зины Портновой",
+      "school": "Брестский государственный университет имени А.С. Пушкина",
+      "city": "Брест",
+      "source": "https://www.brsu.by/news/trudovoe-leto-nashego-leta",
+      "image": "assets/squads/brsu-nashe-leto-1.webp"
+    },
+    {
+      "id": "srcbrsu3",
+      "kind": "Педагогический студенческий отряд",
+      "name": "«Наше лето» имени Зины Портновой",
+      "school": "Брестский государственный университет имени А.С. Пушкина",
+      "city": "Брест",
+      "source": "https://www.brsu.by/news/trudovoe-leto-nashego-leta",
+      "image": "assets/squads/brsu-nashe-leto-3.webp"
+    },
+    {
+      "id": "srcbrsu4",
+      "kind": "Педагогический студенческий отряд",
+      "name": "«Наше лето» имени Зины Портновой",
+      "school": "Брестский государственный университет имени А.С. Пушкина",
+      "city": "Брест",
+      "source": "https://www.brsu.by/news/trudovoe-leto-nashego-leta",
+      "image": "assets/squads/brsu-nashe-leto-4.webp"
+    },
+    {
+      "id": "srcknews206",
+      "kind": "Сельскохозяйственный студенческий отряд",
+      "name": "«Дружба-Автюки» имени Марии Севастьяновны Тимофеевой",
+      "school": "Калинковичский район · областной марафон студенческих отрядов БРСМ",
+      "city": "Калинковичи",
+      "source": "https://knews.by/news/vremya-molodykh/kalinkovichskie-boytsy-studotryadov-voshli-v-chislo-luchshikh-na-gomelshchine/",
+      "image": "assets/squads/kalinkovichi-druzhba-206.webp"
+    },
+    {
+      "id": "srcknews207",
+      "kind": "Сельскохозяйственный студенческий отряд",
+      "name": "«Дружба-Автюки» имени Марии Севастьяновны Тимофеевой",
+      "school": "Калинковичский район · областной марафон студенческих отрядов БРСМ",
+      "city": "Калинковичи",
+      "source": "https://knews.by/news/vremya-molodykh/kalinkovichskie-boytsy-studotryadov-voshli-v-chislo-luchshikh-na-gomelshchine/",
+      "image": "assets/squads/kalinkovichi-druzhba-207.webp"
+    },
+    {
+      "id": "srcpsuzodchie",
+      "kind": "Студенческий строительный отряд",
+      "name": "ССО «Зодчие»",
+      "school": "Полоцкий государственный университет имени Евфросинии Полоцкой",
+      "city": "Новополоцк",
+      "source": "https://www.psu.by/ru/novosti/sobytiya/vsebelorusskij-slet-studencheskikh-otryadov-2024",
+      "image": "assets/squads/psu-zodchie.webp"
+    },
+    {
+      "id": "srcpsueuphoria",
+      "kind": "Студенческий производственный отряд",
+      "name": "СПрО «Эйфория»",
+      "school": "Полоцкий государственный университет имени Евфросинии Полоцкой",
+      "city": "Новополоцк",
+      "source": "https://www.psu.by/ru/novosti/sobytiya/vsebelorusskij-slet-studencheskikh-otryadov-2024",
+      "image": "assets/squads/psu-euphoria.webp"
+    },
+    {
+      "id": "srcpsuritm20",
+      "kind": "Студенческий строительный отряд",
+      "name": "ССО «Ритм 2.0»",
+      "school": "Полоцкий государственный университет имени Евфросинии Полоцкой",
+      "city": "Новополоцк",
+      "source": "https://www.psu.by/ru/novosti/sobytiya/vsebelorusskij-slet-studencheskikh-otryadov-2024",
+      "image": "assets/squads/psu-ritm-20.webp"
+    },
+    {
+      "id": "srcpsuevrika",
+      "kind": "Студенческий строительный отряд",
+      "name": "ССО «Эврика»",
+      "school": "Полоцкий государственный университет имени Евфросинии Полоцкой",
+      "city": "Новополоцк",
+      "source": "https://www.psu.by/ru/novosti/sobytiya/vsebelorusskij-slet-studencheskikh-otryadov-2024",
+      "image": "assets/squads/psu-evrika.webp"
+    },
+    {
+      "id": "srcvsustal1",
+      "kind": "Студенческий производственный отряд",
+      "name": "СПрО «Сталь» имени П.В. Кондратьева",
+      "school": "Витебский государственный университет имени П.М. Машерова · трудовой семестр 2022",
+      "city": "Витебск",
+      "source": "https://online.vsu.by/bit-v-stydotryade-stal-2022/",
+      "image": "assets/squads/vsu-stal-1.webp"
+    },
+    {
+      "id": "srcvsustal2",
+      "kind": "Студенческий производственный отряд",
+      "name": "СПрО «Сталь» имени П.В. Кондратьева",
+      "school": "Витебский государственный университет имени П.М. Машерова · трудовой семестр 2022",
+      "city": "Витебск",
+      "source": "https://online.vsu.by/bit-v-stydotryade-stal-2022/",
+      "image": "assets/squads/vsu-stal-2.webp"
+    },
+    {
+      "id": "srcvsustal3",
+      "kind": "Студенческий производственный отряд",
+      "name": "СПрО «Сталь» имени П.В. Кондратьева",
+      "school": "Витебский государственный университет имени П.М. Машерова · трудовой семестр 2022",
+      "city": "Витебск",
+      "source": "https://online.vsu.by/bit-v-stydotryade-stal-2022/",
+      "image": "assets/squads/vsu-stal-3.webp"
     }
   ],
   "volunteers": [
@@ -109,6 +233,130 @@
       "photos": [
         "uploads/a57cf606fa55a3fe7e283a4a.jpg"
       ]
+    },
+    {
+      "id": "volbntuopen",
+      "abbr": "БНТУ ИПФ",
+      "city": "Минск",
+      "title": "Волонтёрский отряд «Открытая душа»",
+      "school": "Белорусский национальный технический университет · инженерно-педагогический факультет",
+      "count": 0,
+      "description": "1 июня 2026 года отряд провёл благотворительную акцию в SOS-Детской деревне в Боровлянах: подвижные игры, аквагрим и общение с воспитанниками.",
+      "source": "https://times.bntu.by/news/19463-volonterskij-otryad-otkrytaya-dusha-ipf-provel-masshtabnuyu-blagotvoritelnuyu-akciyu",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/bntu-otkrytaya-dusha-1.webp",
+        "assets/volunteers/bntu-otkrytaya-dusha-2.webp"
+      ]
+    },
+    {
+      "id": "volbntuluchi",
+      "abbr": "БНТУ",
+      "city": "Минск",
+      "title": "Волонтёрский отряд «Лучи памяти»",
+      "school": "Белорусский национальный технический университет · машиностроительный факультет",
+      "count": 0,
+      "description": "Отряд создан в 2020 году. В 2022 году он получил награду «Лучший волонтерский отряд» на республиканском конкурсе «Волонтер года».",
+      "source": "https://times.bntu.by/news/12185-volonterskij-otryad-luchi-pamyati-stal-pobeditelem",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/bntu-luchi-pamyati-1.webp",
+        "assets/volunteers/bntu-luchi-pamyati-2.webp"
+      ]
+    },
+    {
+      "id": "volbnturyadom",
+      "abbr": "БНТУ",
+      "city": "Минск",
+      "title": "Волонтёрский отряд «Мы рядом»",
+      "school": "Белорусский национальный технический университет · общежитие № 11",
+      "count": 0,
+      "description": "В июне 2022 года волонтёры участвовали в реконструкции памятника воинам-партизанам и мирным гражданам в деревне Янушковичи Логойского района.",
+      "source": "https://times.bntu.by/news/12365-deyatelnost-volonterskogo-otryada-my-ryadom",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/bntu-my-ryadom-1.webp",
+        "assets/volunteers/bntu-my-ryadom-2.webp"
+      ]
+    },
+    {
+      "id": "volpsuyarkie",
+      "abbr": "ПГУ",
+      "city": "Новополоцк",
+      "title": "Волонтёрский отряд «Яркiя далонi»",
+      "school": "Полоцкий государственный университет имени Евфросинии Полоцкой",
+      "count": 0,
+      "description": "Отряд объединяет факультетские волонтёрские группы. На снимках — участники отряда, форум «Креативим Добро-2026» и акции проектов «Стань донором!» и «Зялёны шлях».",
+      "source": "https://www.psu.by/ru/novosti/sobytiya/volonterskij-forum-kreativim-dobro-2026",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/psu-yarkiya-daloni-1.webp",
+        "assets/volunteers/psu-stan-donorom.webp",
+        "assets/volunteers/psu-zyaleny-shlyah.webp",
+        "assets/volunteers/psu-kreativim-dobro.webp"
+      ]
+    },
+    {
+      "id": "volvsuvector",
+      "abbr": "ВГУ",
+      "city": "Витебск",
+      "title": "Волонтёрский отряд «Вектор добра»",
+      "school": "Витебский государственный университет имени П.М. Машерова · юридический факультет",
+      "count": 0,
+      "description": "В мае 2022 года отряд организовал волонтёрский рейд в ботаническом саду университета: студенты пропололи землю и убрали сорняки.",
+      "source": "https://vsu.by/sobytiya/7380-volonterskij-otryad-yuf-vektor-dobra-okazyvaet-pomoshch-botanicheskomu-sadu",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/vsu-vector-dobra-1.webp",
+        "assets/volunteers/vsu-vector-dobra-2.webp",
+        "assets/volunteers/vsu-vector-dobra-3.webp"
+      ]
+    },
+    {
+      "id": "volmogilevzoo",
+      "abbr": "Могилёв",
+      "city": "Могилёв",
+      "title": "Отряды «Экологический десант» и «Зоозабота»",
+      "school": "Могилёвский государственный ордена Трудового Красного Знамени агролесотехнический колледж имени К.П. Орловского",
+      "count": 0,
+      "description": "28 января 2023 года участники двух волонтёрских отрядов помогали с уборкой учебной лаборатории «Зоосад».",
+      "source": "https://agrocollege.by/en/ideologiya-i-vospitanie-hormenu-top/uchebno-vospitatelnaya-rabota-hormenu-top/volonterskaya-deyatelnost/2625-volonterskie-otryady.html",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/mogilev-zoozabota-1.webp",
+        "assets/volunteers/mogilev-zoozabota-2.webp",
+        "assets/volunteers/mogilev-zoozabota-3.webp"
+      ]
+    },
+    {
+      "id": "volgrsucenter",
+      "abbr": "ГрГУ",
+      "city": "Гродно",
+      "title": "Центр волонтёрской деятельности ГрГУ",
+      "school": "Гродненский государственный университет имени Янки Купалы",
+      "count": 0,
+      "description": "Центр координирует добровольческую деятельность студентов: социальную помощь, сохранение исторической памяти и сопровождение спортивных мероприятий.",
+      "source": "https://www.grsu.by/component/k2/item/61322-volontjorskoe-dvizhenie-v-grgu-imeni-yanki-kupaly-vozmozhnosti-proekty-komanda.html",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/grsu-volunteer-center.webp"
+      ]
+    },
+    {
+      "id": "volbsuirforum",
+      "abbr": "БГУИР",
+      "city": "Минск",
+      "title": "Волонтёры БГУИР",
+      "school": "Белорусский государственный университет информатики и радиоэлектроники",
+      "count": 0,
+      "description": "Студенты-волонтёры БГУИР приняли участие в Международном форуме волонтёров ЦУР в Гомеле: тренингах, обмене практиками и командной работе.",
+      "source": "https://www.bsuir.by/ru/news/113073-volontery-bguir-prinyali-uchastie-v-mezhdunarodnom-forume-tsur",
+      "actions": [],
+      "photos": [
+        "assets/volunteers/bsuir-volunteers-1.webp",
+        "assets/volunteers/bsuir-volunteers-2.webp",
+        "assets/volunteers/bsuir-volunteers-3.webp"
+      ]
     }
   ],
   "documents": [
@@ -144,6 +392,38 @@
     }
   ],
   "explanations": [
+    {
+      "id": "672c2ce7751654db",
+      "key": "операторы станков с пу 2 3 4 разряд повар кухонный",
+      "title": "Операторы станков с ПУ (2, 3, 4 разряд), повар, кухонный",
+      "text": "Это работа в студенческом отряде, где человек может трудиться оператором станка с программным управлением или помогать на кухне повару. В течение дня он выполняет простые операции по обработке деталей по заданной программе либо занимается заготовками, мойкой и подготовкой продуктов. Полезны аккуратность, внимательность к инструкциям и готовность работать руками. На работе со станками важны инструктаж по технике безопасности и защитная экипировка.",
+      "source": "ai",
+      "createdAt": "2026-12-08T21:00:11.304Z"
+    },
+    {
+      "id": "e8f9f71b8bb7f351",
+      "key": "строительные подсобные работы по благоустройству территории",
+      "title": "Строительные, подсобные, работы по благоустройству территории",
+      "text": "Строительные и подсобные работы в студотряде — это помощь на стройке или благоустройстве: человек подносит материалы, убирает территорию, помогает каменщикам или озеленителям, готовит площадку под работы. Полезны физическая выносливость, аккуратность, умение работать в команде и слушать бригадира. На такой работе важны инструктаж по технике безопасности и защитная экипировка, особенно рядом с техникой и на высоте.",
+      "source": "ai",
+      "createdAt": "2026-12-08T20:35:48.596Z"
+    },
+    {
+      "id": "022cf787e26f4f9d",
+      "key": "библиотекарь",
+      "title": "Библиотекарь",
+      "text": "Библиотекарь помогает читателям находить нужные книги и информацию, выдаёт и принимает издания, ведёт учёт фонда. В течение дня он общается с посетителями, расставляет книги по местам, оформляет каталоги и подшивки, иногда проводит мероприятия и выставки. Полезны внимательность, аккуратность, умение работать с каталогами и программами, доброжелательность в общении.",
+      "source": "ai",
+      "createdAt": "2026-12-08T20:33:53.585Z"
+    },
+    {
+      "id": "487178ac894472c7",
+      "key": "сварщик",
+      "title": "Сварщик",
+      "text": "Сварщик соединяет металлические детали с помощью сварки: читает чертежи, подбирает режим и электроды, варит швы, затем зачищает и проверяет их качество. В течение дня он работает с инструментом и оборудованием, следит за исправностью аппарата и соблюдает технику безопасности. Полезны аккуратность, хороший глазомер, физическая выносливость и умение читать чертежи. На такой работе важны инструктаж и защитная экипировка.",
+      "source": "ai",
+      "createdAt": "2026-12-08T20:20:51.473Z"
+    },
     {
       "id": "88a105c7ed8bc6a8",
       "key": "помощник администратора",

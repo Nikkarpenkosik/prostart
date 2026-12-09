@@ -14,6 +14,7 @@
 <script defer="" src="data/jobs.js"></script>
 <script defer="" src="data/detachment-vacancies.js"></script>
 <script defer="" src="data/seed-content.js"></script>
+<script defer="" src="data/i18n.js"></script>
 <script defer="" src="demo-backend.js"></script>
 <script defer="" src="app.js"></script>
 </head>
@@ -41,8 +42,11 @@
 </div>
 <button class="nav-link" data-nav="volunteer" type="button">Волонтёрство</button>
 <button class="nav-link" data-nav="documents" type="button">Нормативная база</button>
+<button class="nav-link" data-nav="parents" type="button">Родителям</button>
 <button class="nav-link" data-nav="submit" type="button">Организациям</button></nav>
 <div class="header-actions">
+<button aria-label="Переключить язык интерфейса" class="lang-toggle" id="langToggle" title="РУ / БЕЛ" type="button">БЕЛ</button>
+<button aria-label="Версия для слабовидящих" aria-pressed="false" class="a11y-toggle" id="a11yToggle" title="Версия для слабовидящих" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"></path><circle cx="12" cy="12" r="3.2"></circle></svg></button>
 <button class="my-apps-link" data-nav="applications" type="button"><span aria-hidden="true" class="my-apps-icon">↗</span><span>Мои отклики</span><span class="apps-count" id="appsCount">0</span></button>
 <button aria-label="Включить тёмную тему" class="theme-toggle" id="themeToggle" title="Сменить тему" type="button">
 <svg aria-hidden="true" class="sun-icon" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3.7"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
@@ -75,6 +79,7 @@
 <div><div class="eyebrow"><span class="eyebrow-line"></span> ПОДБОРКА ВОЗМОЖНОСТЕЙ</div><h2 id="finderTitle">Найди подходящую вакансию</h2></div>
 </div>
 <div class="filter-panel">
+<label class="filter-field search-field"><span class="field-label">Поиск</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><input aria-label="Поиск по вакансиям" id="jobSearch" maxlength="60" placeholder="Название, организация или город" type="search"/></span></label>
 <label class="filter-field age-field"><span class="field-label">Твой возраст</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="12" cy="8" r="3.2"></circle><path d="M5.5 20v-1.2a6.5 6.5 0 0 1 13 0V20Z"></path></svg><input aria-label="Укажи возраст" id="ageFilter" inputmode="numeric" max="99" min="1" placeholder="Например, 16" type="number"/></span></label>
 <label class="filter-field"><span class="field-label">Город</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M19 10.2c0 5.1-7 10.3-7 10.3S5 15.3 5 10.2a7 7 0 1 1 14 0Z"></path><circle cx="12" cy="10" r="2.3"></circle></svg><select id="cityFilter"><option value="">Все города</option></select></span></label>
 <label class="filter-field"><span class="field-label">Направление</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 19.5V5m0 14.5h16M7 16l4-5 3 2 5-7"></path></svg><select id="categoryFilter"><option value="">Все направления</option></select></span></label>
@@ -107,7 +112,9 @@
 <section class="page-view" data-page="detachments" id="page-detachments">
 <div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> РАБОТА В КОМАНДЕ</div><h1>Студенческие<br/><em>отряды</em></h1><p>Возможность попробовать себя в деле, поработать вместе с командой и получить новый опыт. Ниже — направления для знакомства.</p></div>
 <div class="detachment-content">
-<div class="notice-banner"><strong>АКТУАЛИЗАЦИЯ ПЕРЕЧНЯ</strong><span>Сейчас показан перечень Гомеля на 2026 год: 90 пунктов, 1860 рабочих мест. Новый перечень утверждается ежегодно, обычно в январе.</span></div>
+<div class="volunteer-stats"><div><strong>64 000+</strong><span>участников студотрядовского движения в Беларуси в 2025 году · БРСМ, 26.12.2025</span></div><div><strong>≈63 000</strong><span>рабочих мест подготовлено в студотрядах по стране в 2026 году · «Звязда», 07.04.2026</span></div><div><strong>22 000</strong><span>из них в Минске в 2025 году · БРСМ, 26.12.2025</span></div></div>
+<p class="source-note">Данные по всей Беларуси: <a href="https://brsm.by/ru/employment-news-ru/view/bolee-64-tysjach-chelovek-prinjali-uchastie-v-studotrjadovskom-dvizhenii-v-belarusi-v-2025-godu-26399-2025/" target="_blank" rel="noopener noreferrer">БРСМ, 26.12.2025 ↗</a> · <a href="https://zviazda.by/ru/news/brsm-pochti-63-tys-rabochikh-mest-podgotovili-v-studencheskikh-otryadakh-v-belar/" target="_blank" rel="noopener noreferrer">«Звязда», 07.04.2026 ↗</a>. Перечни рабочих мест по другим регионам публикуют областные штабы БРСМ.</p>
+<div class="notice-banner"><strong>АКТУАЛИЗАЦИЯ ПЕРЕЧНЯ</strong><span>Ниже для примера показан перечень Гомеля на 2026 год: 90 пунктов, 1860 рабочих мест. Перечни по всем регионам Беларуси утверждаются ежегодно, обычно в январе.</span></div>
 <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> СЕМЬ ПРОФИЛЕЙ</div><h2>Выбирай направление</h2></div><p>Нажми на профиль, чтобы увидеть его вакансии.</p></div>
 <div class="detachment-grid" id="detachmentGrid"></div>
 <div class="eligibility-panel"><div class="eyebrow">ПЕРЕД ФОРМИРОВАНИЕМ ОТРЯДА</div><h2>Кто может работать в студотряде</h2><div class="eligibility-grid">
@@ -143,15 +150,15 @@
 </section>
 
 <section class="page-view" data-page="activity" id="page-activity">
-<div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ТРУДОВОЕ ДВИЖЕНИЕ РЕГИОНА</div><h1>Деятельность<br/><em>студотрядов</em></h1><p>Команды, учреждения образования и события трудового семестра Гомельской области.</p></div>
+<div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ТРУДОВОЕ ДВИЖЕНИЕ БЕЛАРУСИ</div><h1>Деятельность<br/><em>студотрядов</em></h1><p>Команды, учреждения образования и события трудового семестра по всей Беларуси. В галерее — отряды Гомельской области.</p></div>
 <div class="activity-content"><div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ФОТОГАЛЕРЕЯ</div><h2>Наши отряды в деле</h2></div></div>
 <div class="activity-gallery" id="activityGallery"></div>
 <div class="events-timeline"><div class="eyebrow">КАЛЕНДАРЬ ТРУДОВОГО СЕМЕСТРА</div><h2>Два ключевых события года</h2><div class="timeline-row"><span class="timeline-date">АПРЕЛЬ — МАЙ</span><div><h3>Открытие трудового семестра</h3><p>Торжественный старт сезона, напутствия участникам, знакомство с планами и распределение команд.</p></div></div><div class="timeline-row"><span class="timeline-date">ДЕКАБРЬ</span><div><h3>Закрытие трудового семестра</h3><p>Подведение итогов и награждение лучших бойцов, командиров и комиссаров на городском, областном и республиканском уровнях.</p></div></div></div>
 </div></section>
 <section class="page-view" data-page="volunteer" id="page-volunteer">
-<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ВОЛОНТЁРСКОЕ ДВИЖЕНИЕ</div><h1>Волонтёрские<br/><em>отряды</em></h1><p>Молодёжь колледжей и вузов Гомеля помогает детям, пожилым людям и тем, кому нужна поддержка.</p></div>
-<div class="volunteer-content"><div class="mission-panel"><h2>Чем занимаются волонтёры</h2><ul><li>поддержка детей-сирот, детей с особенностями развития и многодетных семей;</li><li>помощь пациентам больниц, пожилым людям и людям с инвалидностью;</li><li>сопровождение благотворительных инициатив и сборов помощи;</li><li>развитие добровольчества, милосердия и гражданской ответственности.</li></ul></div><div class="volunteer-stats"><div><strong>337</strong><span>отрядов · данные конференции 2025 года</span></div><div><strong>6 000+</strong><span>волонтёров · данные конференции 2025 года</span></div><div><strong>7 600+</strong><span>участников · более поздняя региональная публикация</span></div></div>
-<p class="source-note">Показатели Гомельской области относятся к разным датам. <a href="https://news.mail.ru/society/67971548/" target="_blank" rel="noopener noreferrer">БелТА, 19.09.2025 ↗</a> · <a href="https://eia.media/ru/article/society/zabota-s-dostavkoy-na-dom-kak-molodezh-mozyrshchiny-pomogaet-pozhilym-lyudyam-s" target="_blank" rel="noopener noreferrer">EIA / sb.by, 17.10.2026 ↗</a></p>
+<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ВОЛОНТЁРСКОЕ ДВИЖЕНИЕ</div><h1>Волонтёрские<br/><em>отряды</em></h1><p>Молодёжь колледжей и вузов по всей Беларуси помогает детям, пожилым людям и тем, кому нужна поддержка.</p></div>
+<div class="volunteer-content"><div class="mission-panel"><h2>Чем занимаются волонтёры</h2><ul><li>поддержка детей-сирот, детей с особенностями развития и многодетных семей;</li><li>помощь пациентам больниц, пожилым людям и людям с инвалидностью;</li><li>сопровождение благотворительных инициатив и сборов помощи;</li><li>развитие добровольчества, милосердия и гражданской ответственности.</li></ul></div><div class="volunteer-stats"><div><strong>≈70 000</strong><span>молодых волонтёров по всей Беларуси · БелТА, 04.12.2025</span></div><div><strong>Вся страна</strong><span>движение охватывает практически все регионы · БелТА, 04.12.2025</span></div><div><strong>№1</strong><span>социальное направление — самое популярное у волонтёров · БелТА, 04.12.2025</span></div></div>
+<p class="source-note">Данные по Республике Беларусь: <a href="https://belta.by/society/view/v-belarusi-okolo-70-tys-molodyh-volonterov-okazyvajut-pomosch-po-raznym-napravlenijam-752412-2025/" target="_blank" rel="noopener noreferrer">БелТА, 04.12.2025 ↗</a>. Ниже — примеры отрядов Гомеля и области; список пополняется отрядами со всей страны.</p>
 <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ОТРЯДЫ</div><h2>Наши волонтёрские отряды</h2></div></div>
 <div class="volunteer-list" id="volunteerList"></div>
 </div></section>
@@ -160,6 +167,49 @@
 <div class="documents-content"><div class="document-list" id="documentList"></div>
 <article class="document-card secondary-document law-links"><div><span class="eyebrow">ССЫЛКИ НА ЗАКОНОДАТЕЛЬСТВО</span><h2>Законы и кодексы</h2><ul class="law-list"><li><a href="https://faolex.fao.org/docs/pdf/blr233799.pdf" target="_blank" rel="noopener noreferrer">Закон «О занятости населения» № 36-З от 11.10.2024 ↗</a></li><li><a href="https://avcd.by/book/statja-208-dohody-osvobozhdaemye-ot-podohodnogo-naloga-s-fizicheskih-lic/" target="_blank" rel="noopener noreferrer">Налоговый кодекс, ст. 208 — доходы, освобождаемые от подоходного налога ↗</a></li><li><a href="https://gsz.gov.by/registration/temporary-employment/young/" target="_blank" rel="noopener noreferrer">Временная занятость школьников и студентов — ГСЗ ↗</a></li></ul></div></article>
 <p class="source-note">Сканы — справочные копии: Указ № 58 в редакции по Указу от 25.10.2022 № 381, Инструкция № 60 на 02.03.2015, постановление № 329 от 12.10.2022. Актуальную редакцию проверяй на Национальном правовом Интернет-портале.</p></div></section>
+
+<section class="page-view" data-page="parents" id="page-parents">
+<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ИНФОРМАЦИЯ ДЛЯ РОДИТЕЛЕЙ</div><h1>Родителям<br/><em>о работе детей</em></h1><p>Как устроена первая работа подростка по законодательству Республики Беларусь, когда нужно ваше письменное согласие и какие гарантии есть у вашего ребёнка.</p></div>
+<div class="rights-content">
+<div class="mission-panel"><h2>Насколько безопасен этот сайт</h2><ul>
+<li>«ПРОСТАРТ» — концепция-прототип молодёжного навигатора, а не официальный сервис БРСМ и не работодатель.</li>
+<li>Сайт не собирает персональные данные подростков: регистрации нет, а список «Мои отклики» хранится только в браузере вашего ребёнка.</li>
+<li>Предложения от организаций публикуются только после проверки модератором; обычные вакансии сверяются с государственным банком вакансий ГСЗ (gsz.gov.by).</li>
+<li>Трудоустройство всегда происходит напрямую у нанимателя по трудовому договору — сайт лишь помогает найти предложения и разобраться в условиях.</li>
+</ul></div>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> СОГЛАСИЕ РОДИТЕЛЕЙ</div><h2>Когда нужно ваше письменное согласие</h2></div></div>
+<div class="eligibility-panel"><div class="eligibility-grid">
+<div><b>С 16 лет</b><p>Ребёнок заключает трудовой договор самостоятельно, согласие родителей не требуется (ст. 21, 272 ТК РБ).</p></div>
+<div><b>С 14 до 16 лет</b><p>Трудовой договор возможен только с письменного согласия одного из родителей (усыновителей, попечителей) и только на лёгкой работе, не вредной для здоровья и не мешающей учёбе (ст. 21, 272 ТК РБ).</p></div>
+<div><b>Как оформить согласие</b><p>Достаточно отдельного письменного заявления на имя нанимателя. Нотариальное заверение законом не требуется.</p></div>
+<div><b>Если согласия нет</b><p>Договор с подростком 14–16 лет без вашего письменного согласия недействителен, как и договор с лицом моложе 14 лет (ст. 22 ТК РБ).</p></div>
+</div><p class="source-note">Источники: <a href="https://pravo.by/document/?guid=3871&p0=hk9900296" target="_blank" rel="noopener noreferrer">Трудовой кодекс РБ ↗</a>, <a href="https://mintrud.gov.by/special/ru/zakluchenie-trud-dog-s-nesoversheletnimi-ru/" target="_blank" rel="noopener noreferrer">разъяснение Минтруда ↗</a>. Перечень лёгких работ для 14–16 лет — постановление Минтруда и соцзащиты от 15.10.2010 № 144.</p></div>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ГАРАНТИИ ПО ЗАКОНУ</div><h2>Что гарантирует вашему ребёнку государство</h2></div></div>
+<div class="eligibility-panel"><div class="eligibility-grid">
+<div><b>Сокращённое рабочее время</b><p>Не более 23 часов в неделю в 14–16 лет и не более 35 часов в 16–18 лет; в учебное время — вдвое меньше (ст. 114, 115 ТК РБ).</p></div>
+<div><b>Запрет переработок</b><p>До 18 лет запрещены ночные смены (22:00–6:00), сверхурочные, работа в выходные и праздничные дни (ст. 117, 120, 276 ТК РБ).</p></div>
+<div><b>Только безопасный труд</b><p>До 18 лет запрещены тяжёлые работы и работы с вредными или опасными условиями труда (ст. 274 ТК РБ, список — постановление Минтруда и соцзащиты от 07.02.2025 № 12).</p></div>
+<div><b>Медосмотр за счёт нанимателя</b><p>Перед началом работы и далее ежегодно до 18 лет — обязательный медицинский осмотр (ст. 275 ТК РБ).</p></div>
+<div><b>Без испытательного срока</b><p>При приёме несовершеннолетнего наниматель не вправе устанавливать предварительное испытание (ст. 28 ТК РБ).</p></div>
+<div><b>Отпуск в удобное время</b><p>Работникам моложе 18 лет трудовой отпуск предоставляется летом или в другое удобное для них время (ст. 277 ТК РБ).</p></div>
+<div><b>Равные права</b><p>В трудовых отношениях несовершеннолетние приравнены в правах к совершеннолетним, с дополнительными гарантиями (ст. 273 ТК РБ).</p></div>
+<div><b>Без полной матответственности</b><p>Договор о полной материальной ответственности можно заключить только с 18 лет (ст. 405 ТК РБ).</p></div>
+</div></div>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> СТУДЕНЧЕСКИЕ ОТРЯДЫ</div><h2>Если ребёнок идёт в студотряд</h2></div></div>
+<div class="mission-panel"><ul>
+<li>Деятельность студенческих отрядов регулируется Указом Президента РБ № 58 и Инструкцией № 60 — документы есть в разделе «Нормативная база».</li>
+<li>Руководитель отряда — совершеннолетний; участники проходят обязательный медосмотр до начала работы.</li>
+<li>Условия, оплату и график закрепляют в договоре с нанимателем — до подписания вы вправе изучить его вместе с ребёнком.</li>
+</ul><p><button class="button button-outline" data-nav="documents" type="button">Открыть нормативную базу <span aria-hidden="true">→</span></button></p></div>
+<div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ЕСЛИ ЧТО-ТО ПОШЛО НЕ ТАК</div><h2>Куда обращаться</h2></div></div>
+<div class="eligibility-panel"><div class="eligibility-grid">
+<div><b>Сначала — к нанимателю</b><p>По вопросам условий, оплаты и графика обратитесь к нанимателю или руководителю отряда, а в студотрядах — также к ответственному в учреждении образования.</p></div>
+<div><b>Госинспекция труда</b><p>На нарушения трудовых прав ребёнка можно пожаловаться в Департамент государственной инспекции труда Министерства труда и социальной защиты.</p></div>
+<div><b>Прокуратура</b><p>Прокуратура осуществляет надзор за исполнением законодательства о труде несовершеннолетних и принимает обращения граждан.</p></div>
+</div><p class="source-note">Контакты: <a href="https://mintrud.gov.by" target="_blank" rel="noopener noreferrer">Министерство труда и социальной защиты ↗</a>. Актуальные редакции законов проверяйте на <a href="https://pravo.by" target="_blank" rel="noopener noreferrer">Национальном правовом Интернет-портале ↗</a>.</p></div>
+<div class="legal-note"><span>i</span><p>Раздел носит справочный характер и не заменяет юридическую консультацию. Все нормы приведены по Трудовому кодексу Республики Беларусь; перед принятием решения сверяйтесь с актуальной редакцией на pravo.by.</p></div>
+</div>
+</section>
 
 <section class="page-view" data-page="submit" id="page-submit">
 <div class="subpage-hero submit-hero">
@@ -189,7 +239,7 @@
 <div class="partner-submit-foot"><p>Не указывай личные данные. Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ.</p><button class="button button-primary" type="submit">Добавить в локальную очередь <span aria-hidden="true">→</span></button></div>
 </form>
 </section></div></section><footer class="site-footer">
-<div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="submit" type="button">Организациям</button></div></div>
+<div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="parents" type="button">Родителям</button><button data-nav="submit" type="button">Организациям</button></div></div>
 <div class="footer-source-links"><span>Полезные официальные источники:</span><a href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Государственный банк вакансий ↗</a><a href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Временная занятость молодёжи ↗</a><a href="https://minskbrsm.by/direction-info/2" rel="noopener noreferrer" target="_blank">Трудоустройство молодёжи · Минск БРСМ ↗</a><a data-nav="submit" href="#submit">Предложить возможность</a></div>
 <div class="footer-bottom"><span>© ПРОСТАРТ</span><span>Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.</span></div>
 </footer>
@@ -201,5 +251,9 @@
 </section>
 </div>
 <div aria-atomic="true" aria-live="polite" class="toast-region" id="toastRegion"></div>
+<div class="lightbox" hidden="" id="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр фотографии">
+<button aria-label="Закрыть просмотр" class="lightbox-close" id="lightboxClose" type="button">×</button>
+<figure class="lightbox-figure"><img alt="" id="lightboxImage" src=""/><figcaption id="lightboxCaption"></figcaption></figure>
+</div>
 </body>
 </html>

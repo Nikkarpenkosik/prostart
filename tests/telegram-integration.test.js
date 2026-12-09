@@ -1,0 +1,151 @@
+'use strict';
+/* Интеграционный тест API с тестовым Telegram-адаптером.
+   Работает на отдельной копии сервера и не трогает реальную базу или Telegram. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { spawn } = require('node:child_process');
+const { hashPassword } = require('../auth');
+
+const ROOT = path.resolve(__dirname, '..');
+const FIXTURE = path.join(__dirname, '.tmp-telegram-server');
+const PORT = 34000 + (process.pid % 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const LOG = path.join(FIXTURE, 'tg-events.jsonl');
+let child;
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function request(method, route, body, session = {}) {
+  return new Promise((resolve, reject) => {
+    const data = body == null ? '' : JSON.stringify(body);
+    const headers = {};
+    if (data) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = Buffer.byteLength(data); }
+    if (session.cookie) headers.Cookie = session.cookie;
+    if (session.csrf) headers['X-CSRF-Token'] = session.csrf;
+    const req = http.request(BASE + route, { method, headers }, res => {
+      let text = '';
+      res.on('data', chunk => { text += chunk; });
+      res.on('end', () => {
+        let parsed = text;
+        try { parsed = JSON.parse(text); } catch { /* текстовый ответ */ }
+        resolve({ status: res.statusCode, body: parsed, headers: res.headers });
+      });
+    });
+    req.on('error', reject);
+    req.end(data);
+  });
+}
+function events() {
+  try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+  catch { return []; }
+}
+async function waitForServer() {
+  for (let i = 0; i < 80; i++) {
+    if (child.exitCode != null) throw new Error('Тестовый сервер завершился до запуска');
+    try { if ((await request('GET', '/api/public')).status === 200) return; } catch { /* ещё запускается */ }
+    await delay(50);
+  }
+  throw new Error('Тестовый сервер не запустился');
+}
+async function stopServer() {
+  if (!child || child.exitCode != null) return;
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  child.kill();
+  await exited;
+}
+
+async function run() {
+  fs.rmSync(FIXTURE, { recursive: true, force: true });
+  fs.mkdirSync(path.join(FIXTURE, 'data'), { recursive: true });
+  fs.mkdirSync(path.join(FIXTURE, 'server-data'), { recursive: true });
+  fs.mkdirSync(path.join(FIXTURE, 'assets', 'squads'), { recursive: true });
+  fs.writeFileSync(path.join(FIXTURE, 'assets', 'squads', 'test.jpg'), 'test');
+  for (const file of ['server.js', 'auth.js']) fs.copyFileSync(path.join(ROOT, file), path.join(FIXTURE, file));
+  fs.copyFileSync(path.join(ROOT, 'data', 'seed-content.js'), path.join(FIXTURE, 'data', 'seed-content.js'));
+  fs.writeFileSync(path.join(FIXTURE, 'server-data', 'db.json'), JSON.stringify({ gallery: [], volunteers: [], documents: [], explanations: [], submissions: [] }));
+  fs.writeFileSync(path.join(FIXTURE, 'server-data', 'users.json'), JSON.stringify([{ login: 'admin', hash: hashPassword('TestPassword123'), mustChange: false }]));
+  fs.writeFileSync(path.join(FIXTURE, 'tg-bot.js'), `
+    const fs = require('fs');
+    const record = (type, text) => fs.appendFileSync(process.env.TG_TEST_LOG, JSON.stringify({ type, text }) + '\\n');
+    module.exports = {
+      start() { record('start', ''); },
+      notifyModerator(text) { record('notifyModerator', text); return Promise.resolve(); },
+      broadcast(text) { record('broadcast', text); return Promise.resolve(); }
+    };
+  `);
+
+  child = spawn(process.execPath, ['server.js'], {
+    cwd: FIXTURE,
+    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', TG_TEST_LOG: LOG, DEEPSEEK_API_KEY: '', TG_TOKEN: '' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let serverOutput = '';
+  child.stdout.on('data', chunk => { serverOutput += chunk; });
+  child.stderr.on('data', chunk => { serverOutput += chunk; });
+
+  try {
+    await waitForServer();
+    assert.equal(events().filter(x => x.type === 'start').length, 1, 'Бот должен запускаться вместе с сервером');
+
+    const login = await request('POST', '/api/admin/login', { login: 'admin', password: 'TestPassword123' });
+    assert.equal(login.status, 200);
+    const session = { cookie: login.headers['set-cookie'][0].split(';')[0], csrf: login.body.csrf };
+    const submission = {
+      offerType: 'vacancy', catalogCategory: 'Первая работа', gszUrl: 'https://gsz.gov.by/vacancies/test',
+      title: 'Тестовая вакансия для Telegram', employer: 'Тестовая организация', city: 'Гомель',
+      sphere: 'Производство', pay: 'По договорённости', schedule: 'Полный день', description: 'Описание тестовой вакансии для проверки уведомлений.'
+    };
+    const created = await request('POST', '/api/submissions', submission);
+    assert.equal(created.status, 201);
+    assert.equal(events().filter(x => x.type === 'notifyModerator').length, 1, 'Новая заявка должна уведомлять модератора');
+
+    const state = await request('GET', '/api/admin/state', null, session);
+    const item = state.body.submissions.find(x => x.title === submission.title);
+    assert.ok(item, 'Заявка должна сохраниться');
+    const approved = await request('POST', `/api/admin/submissions/${item.id}/decision`, { status: 'approved', checked: true, note: '' }, session);
+    assert.equal(approved.status, 200);
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 1, 'Первое одобрение должно запускать рассылку');
+    assert.match(events().find(x => x.type === 'broadcast').text, /Тестовая вакансия для Telegram/);
+
+    await request('POST', `/api/admin/submissions/${item.id}/decision`, { status: 'approved', checked: true, note: '' }, session);
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 1, 'Повторное одобрение не должно дублировать рассылку');
+
+    const gallery = await request('POST', '/api/admin/gallery', {
+      image: 'assets/squads/test.jpg', kind: 'Студенческий отряд', name: 'Тестовый студотряд',
+      school: 'Тестовое учреждение', city: 'Гомель', source: 'https://example.com/student-squad'
+    }, session);
+    assert.equal(gallery.status, 201);
+    assert.equal(gallery.body.source, 'https://example.com/student-squad', 'Галерея должна сохранять ссылку на источник');
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 2, 'Новое фото студотряда должно попадать в рассылку');
+    const galleryUpdated = await request('PUT', `/api/admin/gallery/${gallery.body.id}`, {
+      image: 'assets/squads/test.jpg', kind: 'Студенческий отряд', name: 'Обновлённый студотряд',
+      school: 'Тестовое учреждение', city: 'Гомель'
+    }, session);
+    assert.equal(galleryUpdated.status, 200);
+    assert.equal(galleryUpdated.body.source, 'https://example.com/student-squad', 'Редактирование галереи не должно стирать источник');
+
+    const volunteer = await request('POST', '/api/admin/volunteers', {
+      abbr: 'ТЕСТ', title: 'Тестовый волонтёрский отряд', school: 'Тестовое учреждение', city: 'Гомель',
+      count: 10, description: '', actions: [], photos: ['assets/squads/test.jpg'], source: 'https://example.com/volunteer-squad'
+    }, session);
+    assert.equal(volunteer.status, 201);
+    assert.equal(volunteer.body.source, 'https://example.com/volunteer-squad', 'Карточка волонтёров должна сохранять ссылку на источник');
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 3, 'Новый волонтёрский отряд должен попадать в рассылку');
+    const volunteerUpdated = await request('PUT', `/api/admin/volunteers/${volunteer.body.id}`, {
+      abbr: 'ТЕСТ', title: 'Обновлённый волонтёрский отряд', school: 'Тестовое учреждение', city: 'Гомель',
+      count: 10, description: '', actions: [], photos: ['assets/squads/test.jpg']
+    }, session);
+    assert.equal(volunteerUpdated.status, 200);
+    assert.equal(volunteerUpdated.body.source, 'https://example.com/volunteer-squad', 'Редактирование карточки не должно стирать источник');
+    console.log('PASS: запуск бота, уведомления, рассылки и сохранение источников фото при редактировании');
+  } catch (error) {
+    if (serverOutput) console.error(serverOutput);
+    throw error;
+  } finally {
+    await stopServer();
+    fs.rmSync(FIXTURE, { recursive: true, force: true });
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

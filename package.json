@@ -5,7 +5,9 @@
   "description": "ПРОСТАРТ — сайт и админ-панель",
   "scripts": {
     "start": "node server.js",
-    "set-password": "node set-password.js"
+    "dev": "node dev.js",
+    "set-password": "node set-password.js",
+    "test": "node tests/dev-command.test.js && node tests/content-rendering.test.js && node tests/telegram-integration.test.js"
   },
   "engines": { "node": ">=18" }
 }

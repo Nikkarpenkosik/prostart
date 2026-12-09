@@ -41,8 +41,9 @@
   const imgSrc = u => (/^(data:|https?:)/.test(u) ? u : '../' + u);
   const fmtDate = iso => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-  /* ---------- изображения: уменьшаем в браузере и загружаем ---------- */
-  function fileToDataUrl(file, max = 1600) {
+  /* ---------- изображения: единый размер 1200×900 (4:3), обрезка по центру ---------- */
+  const PHOTO_W = 1200, PHOTO_H = 900; // все загружаемые фото приводятся к этому размеру
+  function fileToDataUrl(file) {
     return new Promise((resolve, reject) => {
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return reject(new Error('Нужен файл JPG, PNG или WebP'));
       const fr = new FileReader();
@@ -51,9 +52,14 @@
         const img = new Image();
         img.onerror = () => reject(new Error('Не удалось открыть изображение'));
         img.onload = () => {
-          const k = Math.min(1, max / Math.max(img.width, img.height));
-          const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+          // Центральная обрезка до пропорции 4:3, затем масштаб до 1200×900.
+          const targetRatio = PHOTO_W / PHOTO_H, srcRatio = img.width / img.height;
+          let sw = img.width, sh = img.height, sx = 0, sy = 0;
+          if (srcRatio > targetRatio) { sw = Math.round(img.height * targetRatio); sx = Math.round((img.width - sw) / 2); }
+          else { sh = Math.round(img.width / targetRatio); sy = Math.round((img.height - sh) / 2); }
+          const c = document.createElement('canvas'); c.width = PHOTO_W; c.height = PHOTO_H;
+          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, PHOTO_W, PHOTO_H);
           resolve(c.toDataURL('image/jpeg', 0.86));
         };
         img.src = fr.result;
@@ -168,6 +174,7 @@
     const form = h('form', { class: 'card form' }, h('h3', {}, item ? 'Изменить фото' : 'Новое фото'),
       h('datalist', { id: 'kinds' }, h('option', { value: 'Студенческий отряд' }), h('option', { value: 'Студенческий производственный отряд' })),
       h('div', { class: 'field' }, h('span', {}, item ? 'Заменить фото (необязательно)' : 'Фотография (JPG, PNG, WebP)'), file), prev,
+      h('p', { class: 'muted' }, 'При загрузке фото автоматически обрезается по центру и приводится к единому размеру 1200×900 (4:3).'),
       h('div', { class: 'grid2' }, field('Тип отряда', kind), field('Название отряда', name), field('Учреждение образования', school), field('Город', city)),
       h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'), h('button', { class: 'btn btn-outline', type: 'button', onclick: close }, 'Отмена')));
     form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {
@@ -222,7 +229,7 @@
     const form = h('form', { class: 'card form' }, h('h3', {}, v ? 'Изменить отряд' : 'Новый волонтёрский отряд'),
       h('div', { class: 'grid2' }, field('Аббревиатура учреждения', abbr), field('Город', city), field('Название отряда', title), field('Учреждение образования', school), field('Число волонтёров (необязательно)', count)),
       field('Описание', desc),
-      h('div', { class: 'field' }, h('span', {}, 'Фотографии отряда (до 8)'), photoBox, pick),
+      h('div', { class: 'field' }, h('span', {}, 'Фотографии отряда (до 8)'), photoBox, pick, h('p', { class: 'muted' }, 'Каждое фото автоматически приводится к единому размеру 1200×900 (4:3).')),
       h('div', { class: 'field' }, h('span', {}, 'Акции и инициативы'), actBox, h('div', { class: 'actions' }, h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => { if (acts.length < 8) { acts.push({}); drawActs(); } } }, '+ Добавить акцию'))),
       h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'), h('button', { class: 'btn btn-outline', type: 'button', onclick: close }, 'Отмена')));
     form.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => {

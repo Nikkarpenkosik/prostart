@@ -1,0 +1,13 @@
+# Секреты и локальные настройки — не отправлять на GitHub
+.env
+.env.*
+!.env.example
+
+# Локальные учётные записи и состояние Telegram-бота
+server-data/users.json
+server-data/tg-bot.json
+server-data/*.tmp
+
+# Зависимости и временные файлы тестов
+node_modules/
+tests/.tmp-*/

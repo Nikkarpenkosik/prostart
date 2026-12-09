@@ -50,6 +50,7 @@ function loadDb() {
 }
 const db = loadDb();
 const save = () => writeJson(DB_FILE, db);
+const tg = require('./tg-bot'); // Telegram-бот: уведомления модератору и рассылка подписчикам
 const newId = () => crypto.randomBytes(8).toString('hex');
 
 /* ---------- первый запуск: создаём администратора со случайным паролем ---------- */
@@ -263,7 +264,8 @@ function validateGallery(b, existing) {
   return {
     id: existing ? existing.id : newId(), image,
     kind: clean(b.kind, 60, { required: true, label: 'Тип отряда' }), name: clean(b.name, 80, { required: true, label: 'Название отряда' }),
-    school: clean(b.school, 120, { required: true, label: 'Учреждение образования' }), city: clean(b.city, 60, { required: true, label: 'Город' })
+    school: clean(b.school, 120, { required: true, label: 'Учреждение образования' }), city: clean(b.city, 60, { required: true, label: 'Город' }),
+    source: Object.prototype.hasOwnProperty.call(b, 'source') ? cleanUrl(b.source, 'Источник') : (existing && existing.source ? existing.source : '')
   };
 }
 function validateSquad(b, existing) {
@@ -278,6 +280,7 @@ function validateSquad(b, existing) {
     abbr: clean(b.abbr, 12, { required: true, label: 'Аббревиатура' }), city: clean(b.city, 60, { required: true, label: 'Город' }),
     title: clean(b.title, 120, { required: true, label: 'Название отряда' }), school: clean(b.school, 120, { required: true, label: 'Учреждение образования' }),
     count: countRaw, description: clean(b.description, 600, { label: 'Описание', multiline: true }),
+    source: Object.prototype.hasOwnProperty.call(b, 'source') ? cleanUrl(b.source, 'Источник') : (existing && existing.source ? existing.source : ''),
     actions: actionsIn.map((a, i) => {
       const o = { tag: clean(a.tag, 40, { label: `Акция ${i + 1}: метка` }), title: clean(a.title, 120, { required: true, label: `Акция ${i + 1}: название` }), text: clean(a.text, 300, { label: `Акция ${i + 1}: описание` }) };
       const link = cleanUrl(a.link, `Акция ${i + 1}: ссылка`); if (link) { o.link = link; o.linkText = clean(a.linkText, 60, { label: `Акция ${i + 1}: текст ссылки` }) || 'Источник ↗'; }
@@ -309,7 +312,9 @@ async function handleApi(req, res, url) {
     const ip = clientIp(req);
     if (rateLimited('sub:' + ip, 5, 3600e3)) throw new HttpError(429, 'Слишком много заявок. Попробуй позже.');
     const item = validateSubmission(await readJsonBody(req, MAX_JSON));
-    if (item) { hit('sub:' + ip, 3600e3); db.submissions.unshift(item); if (db.submissions.length > 2000) db.submissions.length = 2000; save(); }
+    if (item) { hit('sub:' + ip, 3600e3); db.submissions.unshift(item); if (db.submissions.length > 2000) db.submissions.length = 2000; save();
+      tg.notifyModerator(`📥 Новая заявка на модерацию!\n\n${item.title}\n${item.employer} · ${item.city}\nКатегория: ${item.catalogCategory}\nТип: ${item.offerType === 'vacancy' ? 'вакансия' : 'программа/инициатива'}\n\nОткрыть админку: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/admin/`);
+    }
     return send(res, 201, { ok: true });
   }
 
@@ -380,7 +385,9 @@ async function handleApi(req, res, url) {
       if (method === 'PUT') { const text = clean((await readJsonBody(req, MAX_JSON)).text, 1200, { required: true, label: 'Пояснение', multiline: true }); if (text.length < 20) throw new HttpError(400, 'Пояснение слишком короткое'); Object.assign(db.explanations[i], { text, source: 'manual', editedBy: s.login }); save(); return send(res, 200, db.explanations[i]); }
       if (method === 'DELETE') { db.explanations.splice(i, 1); save(); return send(res, 200, { ok: true }); }
     }
-    if (route === '/api/admin/gallery' && method === 'POST') { const item = validateGallery(await readJsonBody(req, MAX_JSON)); db.gallery.push(item); save(); return send(res, 201, item); }
+    if (route === '/api/admin/gallery' && method === 'POST') { const item = validateGallery(await readJsonBody(req, MAX_JSON)); db.gallery.push(item); save();
+      tg.broadcast(`📸 Новое фото в галерее студотрядов!\n\n${item.kind} ${item.name}\n${item.school} · ${item.city}\n\nСмотреть: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/#activity`);
+      return send(res, 201, item); }
     if ((m = /^\/api\/admin\/gallery\/([a-z0-9]+)$/.exec(route))) {
       const i = db.gallery.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено');
       if (method === 'PUT') { const old = db.gallery[i]; db.gallery[i] = validateGallery(await readJsonBody(req, MAX_JSON), old); save(); dropUnused([old.image]); return send(res, 200, db.gallery[i]); }
@@ -388,7 +395,9 @@ async function handleApi(req, res, url) {
     }
     if ((m = /^\/api\/admin\/gallery\/([a-z0-9]+)\/move$/.exec(route)) && method === 'POST') { move(db.gallery, m[1], (await readJsonBody(req, MAX_JSON)).dir); save(); return send(res, 200, { ok: true }); }
 
-    if (route === '/api/admin/volunteers' && method === 'POST') { const item = validateSquad(await readJsonBody(req, MAX_JSON)); db.volunteers.push(item); save(); return send(res, 201, item); }
+    if (route === '/api/admin/volunteers' && method === 'POST') { const item = validateSquad(await readJsonBody(req, MAX_JSON)); db.volunteers.push(item); save();
+      tg.broadcast(`🤝 Новый волонтёрский отряд на сайте!\n\n${item.title}\n${item.school} · ${item.city}\n\nСмотреть: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/#volunteer`);
+      return send(res, 201, item); }
     if ((m = /^\/api\/admin\/volunteers\/([a-z0-9]+)$/.exec(route))) {
       const i = db.volunteers.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено');
       if (method === 'PUT') { const old = db.volunteers[i]; db.volunteers[i] = validateSquad(await readJsonBody(req, MAX_JSON), old); save(); dropUnused(old.photos || []); return send(res, 200, db.volunteers[i]); }
@@ -404,8 +413,14 @@ async function handleApi(req, res, url) {
       const b = await readJsonBody(req, MAX_JSON);
       if (!['approved', 'rejected', 'pending'].includes(b.status)) throw new HttpError(400, 'Некорректный статус');
       if (b.status === 'approved' && sub.offerType === 'vacancy' && b.checked !== true) throw new HttpError(400, 'Подтверди, что сверил вакансию с записью в банке вакансий ГСЗ');
+      const wasApproved = sub.status === 'approved';
       sub.status = b.status; sub.note = clean(b.note, 300, { label: 'Комментарий' }); sub.reviewedBy = s.login; sub.reviewedAt = new Date().toISOString(); sub.checked = b.status === 'approved' ? !!b.checked : false;
-      save(); return send(res, 200, sub);
+      save();
+      if (b.status === 'approved') {
+        tg.notifyModerator(`✅ Заявка «${sub.title}» опубликована (${s.login}).`);
+        if (!wasApproved) tg.broadcast(`🆕 Новое на ПРОСТАРТ!\n\n${sub.title}\n${sub.employer} · ${sub.city}\nКатегория: ${sub.catalogCategory}\n${sub.pay}\n\nПодробнее: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/#home`);
+      } else tg.notifyModerator(`ℹ️ Заявка «${sub.title}»: статус ${b.status} (${s.login}).`);
+      return send(res, 200, sub);
     }
   }
   throw new HttpError(404, 'Не найдено');
@@ -449,4 +464,8 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(AI_KEY ? `ИИ-помощник: включён (модель ${AI_MODEL}, лимит ${AI_DAILY_LIMIT} новых вопросов в сутки)` : 'ИИ-помощник: выключен (нет DEEPSEEK_API_KEY)');
   console.log(`ПРОСТАРТ запущен:  сайт  http://${HOST}:${PORT}/   админка  http://${HOST}:${PORT}/admin/`);
+  tg.start({
+    getPendingCount: () => db.submissions.filter(x => x.status === 'pending').length,
+    getLatest: () => db.submissions.filter(x => x.status === 'approved').slice(0, 5)
+  });
 });

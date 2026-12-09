@@ -96,7 +96,7 @@
   }
   function plural(n,forms){const x=n%100,y=n%10;return forms[x>10&&x<20?2:y>1&&y<5?1:y===1?0:2];}
   ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),renderJobs));
-  $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';renderJobs();});
+  $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter','#jobSearch'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';renderJobs();});
   $('#emptyReset')?.addEventListener('click',()=>$('#resetFilters')?.click());
   renderJobs();
 
@@ -132,7 +132,7 @@
     const box=$('#activityGallery');if(!box)return;
     box.innerHTML=(items||[]).map(item=>`<article class="activity-card">
       <div class="activity-photo"><img src="${esc(item.image)}" alt="${esc(item.kind)} ${esc(item.name)}, ${esc(item.school)}" loading="lazy"/></div>
-      <div class="activity-card-copy"><span class="activity-kind">${esc(item.kind)}</span><h3>${esc(item.name)}</h3><p>${esc(item.school)}</p><small class="activity-city-label">${esc(item.city)}</small></div>
+      <div class="activity-card-copy"><span class="activity-kind">${esc(item.kind)}</span><h3>${esc(item.name)}</h3><p>${esc(item.school)}</p><small class="activity-city-label">${esc(item.city)}</small>${item.source?`<a class="content-source" href="${esc(safeHref(item.source))}" target="_blank" rel="noopener noreferrer">Источник ↗</a>`:''}</div>
     </article>`).join('');
   }
 
@@ -144,10 +144,10 @@
       const actions=(v.actions||[]).map(a=>`<div class="vol-action"><span>${esc(a.tag||'')}</span><h3>${esc(a.title)}</h3><p>${esc(a.text||'')}${a.link?` <a href="${esc(safeHref(a.link))}" target="_blank" rel="noopener noreferrer">${esc(a.linkText||'Источник ↗')}</a>`:''}</p></div>`).join('');
       const photos=(v.photos||[]).length?`<div class="vol-photos">${v.photos.map(p=>`<img src="${esc(p)}" alt="${esc(v.title)}" loading="lazy"/>`).join('')}</div>`:'<div class="merch-placeholder">ФОТО ОТРЯДА СКОРО ПОЯВЯТСЯ</div>';
       return `<article class="ggmk-volunteer vol-squad">
-        <div class="volunteer-emblem">${esc(v.abbr)}</div>
-        <div><span class="eyebrow">${esc(v.city)} · ${esc(v.abbr)}</span><h2>${esc(v.title)}</h2><p class="vol-school">${esc(v.school)}</p>
+        <div class="vol-squad-body"><div class="vol-squad-head"><span class="volunteer-emblem">${esc(v.abbr)}</span><span class="eyebrow">${esc(v.city)}</span></div><h2>${esc(v.title)}</h2><p class="vol-school">${esc(v.school)}</p>
         ${v.count?`<p class="volunteer-number">${esc(v.count)} <span>${plural(Number(v.count),['волонтёр','волонтёра','волонтёров'])}</span></p>`:''}
         ${v.description?`<p>${esc(v.description)}</p>`:''}
+        ${v.source?`<a class="content-source" href="${esc(safeHref(v.source))}" target="_blank" rel="noopener noreferrer">Источник ↗</a>`:''}
         ${actions?`<div class="vol-actions">${actions}</div>`:''}
         ${photos}</div>
       </article>`;
@@ -198,8 +198,62 @@
   }
   loadContent();
 
+  // Лайтбокс: увеличение фото по клику (галерея отрядов и фото волонтёров).
+  const lightbox=$('#lightbox');
+  function openLightbox(src,alt,caption){
+    if(!lightbox)return;
+    $('#lightboxImage').src=src;$('#lightboxImage').alt=alt||'';
+    $('#lightboxCaption').textContent=caption||alt||'';
+    lightbox.hidden=false;document.body.classList.add('modal-open');
+    $('#lightboxClose')?.focus();
+  }
+  function closeLightbox(){if(!lightbox)return;lightbox.hidden=true;document.body.classList.remove('modal-open');$('#lightboxImage').src='';}
+  $('#lightboxClose')?.addEventListener('click',closeLightbox);
+  lightbox?.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lightbox&&!lightbox.hidden)closeLightbox();});
+  document.addEventListener('click',e=>{
+    const img=e.target.closest('.activity-photo img, .vol-photos img');
+    if(!img)return;
+    const card=img.closest('.activity-card');
+    const caption=card?`${card.querySelector('h3')?.textContent||''} — ${card.querySelector('.activity-card-copy p')?.textContent||''}`:img.alt;
+    openLightbox(img.currentSrc||img.src,img.alt,caption);
+  });
+
   // Rights accordion.
   const rights=$('#rightsList');if(rights&&data.rightsTopics){rights.innerHTML=data.rightsTopics.map((r,i)=>`<details class="rights-topic"><summary><span>${String(i+1).padStart(2,'0')}</span><b>${esc(r.title)}</b></summary><p>${esc(r.text)}</p></details>`).join('');}
+  // Версия для слабовидящих: крупный шрифт, усиленный контраст, подчёркнутые ссылки.
+  const a11yBtn=$('#a11yToggle');
+  function setA11y(on){
+    document.documentElement.dataset.a11y=on?'1':'';
+    if(!on)delete document.documentElement.dataset.a11y;
+    a11yBtn?.setAttribute('aria-pressed',String(on));
+    try{localStorage.setItem('prostartA11y',on?'1':'0');}catch(_){}
+  }
+  a11yBtn?.addEventListener('click',()=>setA11y(document.documentElement.dataset.a11y!=='1'));
+  try{if(localStorage.getItem('prostartA11y')==='1')setA11y(true);}catch(_){}
+
+  // Переключение языка интерфейса РУ/БЕЛ: переводим статические текстовые узлы по словарю data/i18n.js.
+  const langBtn=$('#langToggle');
+  function applyLang(lang){
+    const be=lang==='be', dict=window.I18N_BE||{};
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&['SCRIPT','STYLE'].includes(n.parentElement.tagName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const n of nodes){
+      if(n.prostartOrig===undefined)n.prostartOrig=n.nodeValue;
+      const orig=n.prostartOrig, trimmed=orig.trim();
+      if(!trimmed)continue;
+      if(be){
+        const t=dict[trimmed];
+        if(t)n.nodeValue=orig.replace(trimmed,t);
+      }else n.nodeValue=orig;
+    }
+    document.documentElement.lang=be?'be':'ru';
+    if(langBtn){langBtn.textContent=be?'РУ':'БЕЛ';langBtn.setAttribute('aria-label',be?'Пераключыць на рускую':'Переключить на белорусский');}
+    try{localStorage.setItem('prostartLang',lang);}catch(_){}
+  }
+  langBtn?.addEventListener('click',()=>applyLang(document.documentElement.lang==='be'?'ru':'be'));
+  try{if(localStorage.getItem('prostartLang')==='be')applyLang('be');}catch(_){}
+
   // Theme persistence.
   const theme=$('#themeToggle');const savedTheme=localStorage.getItem('prostartTheme');if(savedTheme==='dark')document.documentElement.dataset.theme='dark';theme?.addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';if(!dark)delete document.documentElement.dataset.theme;localStorage.setItem('prostartTheme',dark?'dark':'light');});
   // Форма организации: заявка уходит на сервер и ждёт проверки модератора в админ-панели.
