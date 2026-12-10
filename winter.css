@@ -233,3 +233,143 @@ body::before {
 }
 html[data-a11y="1"] #winterSnow,
 html[data-a11y="1"] .winter-decoration { display: none; animation: none; }
+
+
+/* Усиленная версия для слабовидящих: крупные элементы, сплошной белый фон, без движения. */
+html[data-a11y="1"],
+html[data-a11y="1"][data-theme="dark"] {
+  color-scheme: light;
+  scroll-behavior: auto;
+  --ink: #101510;
+  --ink-soft: #25332b;
+  --muted: #25332b;
+  --line: #445249;
+  --line-strong: #25332b;
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --surface-soft: #ffffff;
+  --surface-tint: #ffffff;
+  --nav-bg: #ffffff;
+  --green: #145a32;
+  --green-dark: #0f4728;
+  --green-action: #145a32;
+  --green-action-hover: #0f4728;
+  --red: #990020;
+  --gold-text: #533b00;
+  background: #ffffff;
+}
+html[data-a11y="1"] body {
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 20px !important;
+  line-height: 1.7;
+  letter-spacing: .01em;
+}
+html[data-a11y="1"] body::before { display: none; }
+html[data-a11y="1"] p,
+html[data-a11y="1"] li,
+html[data-a11y="1"] label { font-size: 18px !important; }
+html[data-a11y="1"] button,
+html[data-a11y="1"] input,
+html[data-a11y="1"] select,
+html[data-a11y="1"] textarea {
+  min-height: 52px !important;
+  font-size: 18px !important;
+}
+html[data-a11y="1"] a.button,
+html[data-a11y="1"] summary { min-height: 52px !important; }
+html[data-a11y="1"] .nav-link,
+html[data-a11y="1"] .nav-dropdown-item,
+html[data-a11y="1"] .news-filters button,
+html[data-a11y="1"] .my-apps-link { font-size: 18px !important; }
+html[data-a11y="1"] .source-note,
+html[data-a11y="1"] .eyebrow,
+html[data-a11y="1"] .news-card-kind,
+html[data-a11y="1"] .news-card time,
+html[data-a11y="1"] .field-label,
+html[data-a11y="1"] .catalog-note,
+html[data-a11y="1"] .campaign-note,
+html[data-a11y="1"] .campaign-poster > span,
+html[data-a11y="1"] .legal-source-note,
+html[data-a11y="1"] .source-overline,
+html[data-a11y="1"] .profile-source-note,
+html[data-a11y="1"] .modal-note,
+html[data-a11y="1"] .ai-note,
+html[data-a11y="1"] .ribbon-copy small,
+html[data-a11y="1"] .brand-copy small,
+html[data-a11y="1"] .news-rail-note { font-size: 16px !important; line-height: 1.55; }
+html[data-a11y="1"] a { text-decoration: underline !important; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+html[data-a11y="1"] button:focus-visible,
+html[data-a11y="1"] a:focus-visible,
+html[data-a11y="1"] input:focus-visible,
+html[data-a11y="1"] select:focus-visible,
+html[data-a11y="1"] textarea:focus-visible,
+html[data-a11y="1"] summary:focus-visible {
+  outline: 3px solid #0b5e35 !important;
+  outline-offset: 3px !important;
+}
+html[data-a11y="1"] .site-header,
+html[data-a11y="1"] .primary-nav,
+html[data-a11y="1"] .nav-dropdown-panel,
+html[data-a11y="1"] .home-intro,
+html[data-a11y="1"] .filter-panel,
+html[data-a11y="1"] .news-rail,
+html[data-a11y="1"] .subpage-hero,
+html[data-a11y="1"] .job-card,
+html[data-a11y="1"] .detachment-card,
+html[data-a11y="1"] .benefit-card,
+html[data-a11y="1"] .document-card,
+html[data-a11y="1"] .mission-panel,
+html[data-a11y="1"] .eligibility-panel,
+html[data-a11y="1"] .partner-submit-panel,
+html[data-a11y="1"] .campaign-card,
+html[data-a11y="1"] .vol-squad,
+html[data-a11y="1"] .events-timeline,
+html[data-a11y="1"] .application-item,
+html[data-a11y="1"] .state-source-panel { background: #ffffff !important; box-shadow: none !important; }
+html[data-a11y="1"] .job-card,
+html[data-a11y="1"] .detachment-card,
+html[data-a11y="1"] .benefit-card,
+html[data-a11y="1"] .document-card,
+html[data-a11y="1"] .mission-panel,
+html[data-a11y="1"] .eligibility-panel,
+html[data-a11y="1"] .partner-submit-panel,
+html[data-a11y="1"] .campaign-card,
+html[data-a11y="1"] .vol-squad,
+html[data-a11y="1"] .news-rail,
+html[data-a11y="1"] .filter-panel { border: 2px solid var(--line) !important; }
+html[data-a11y="1"] *,
+html[data-a11y="1"] *::before,
+html[data-a11y="1"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-a11y="1"] .winter-decoration,
+html[data-a11y="1"] #winterSnow { display: none !important; }
+html[data-a11y="1"] .job-card:hover,
+html[data-a11y="1"] .detachment-card:hover,
+html[data-a11y="1"] .activity-card:hover,
+html[data-a11y="1"] .campaign-poster button:hover img,
+html[data-a11y="1"] .activity-card:hover .activity-photo img,
+html[data-a11y="1"] .vol-photos img:hover { transform: none !important; }
+html[data-a11y="1"] .campaign-body,
+html[data-a11y="1"] .campaign-card,
+html[data-a11y="1"] .news-card,
+html[data-a11y="1"] .source-note,
+html[data-a11y="1"] .job-card,
+html[data-a11y="1"] .vol-squad,
+html[data-a11y="1"] .document-card,
+html[data-a11y="1"] .application-item,
+html[data-a11y="1"] .job-modal { overflow-wrap: anywhere; }
+@media (max-width: 680px) {
+  html[data-a11y="1"] .home-workspace,
+  html[data-a11y="1"] .campaign-card,
+  html[data-a11y="1"] .eligibility-grid,
+  html[data-a11y="1"] .benefit-list,
+  html[data-a11y="1"] .vol-actions,
+  html[data-a11y="1"] .news-list,
+  html[data-a11y="1"] .jobs-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  html[data-a11y="1"] .news-rail { position: static; max-height: none; overflow: visible; }
+  html[data-a11y="1"] .snow-toggle { position: static; box-shadow: none; }
+}

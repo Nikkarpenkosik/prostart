@@ -45,6 +45,9 @@
     factory:'<path d="M3 21V9l6 3V8l6 4V5h6v16z"/><path d="M7 17h2m3 0h2m3 0h2M17 5V2"/>',
     leaf:'<path d="M20 4c-9 0-15 4-15 11a5 5 0 0 0 5 5c7 0 11-7 10-16Z"/><path d="M4 21c3-6 7-9 13-12"/>'
   };
+  // ACCESSIBILITY_BEHAVIOR_START
+  function preferredScrollBehavior(a11y,reduced){return a11y||reduced?'auto':'smooth';}
+  // ACCESSIBILITY_BEHAVIOR_END
   function showPage(page) {
     if (!$(`[data-page="${page}"]`)) page='home';
     currentPage=page;
@@ -59,7 +62,8 @@
     $('#primaryNav')?.classList.remove('open');
     $('#mobileMenuButton')?.setAttribute('aria-expanded','false');
     try { history.replaceState(null,'','#'+page); } catch (_) {}
-    window.scrollTo({top:0,behavior:'smooth'});
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:0,behavior:preferredScrollBehavior(document.documentElement.dataset.a11y==='1',reducedMotion)});
     if(page==='applications') renderApplications();
   }
   document.addEventListener('click', e => {
@@ -249,6 +253,8 @@
     document.querySelectorAll('[data-news-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.newsFilter===newsFilter)));
   }
   // NEWS_FEED_END
+  const initialNewsDetails=document.querySelector('#newsRail details');
+  if(initialNewsDetails)initialNewsDetails.open=!window.matchMedia('(max-width:1180px)').matches;
   document.addEventListener('click',e=>{
     const button=e.target.closest('[data-news-filter]');if(!button)return;
     const filter=button.dataset.newsFilter;if(!['all','site','news'].includes(filter))return;
@@ -324,6 +330,7 @@
     }
     document.documentElement.lang=be?'be':'ru';
     if(langBtn){langBtn.textContent=be?'РУ':'БЕЛ';langBtn.setAttribute('aria-label',be?'Пераключыць на рускую':'Переключить на белорусский');}
+    if(a11yBtn){const title=be?(dict['Крупный текст, высокий контраст и отключение анимации']||'Крупный текст, высокий контраст и отключение анимации'):'Крупный текст, высокий контраст и отключение анимации';a11yBtn.title=title;a11yBtn.setAttribute('aria-label',title);}
     try{localStorage.setItem('prostartLang',lang);}catch(_){}
     document.dispatchEvent(new CustomEvent('prostart:lang',{detail:{lang}}));
   }
