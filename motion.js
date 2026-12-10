@@ -100,5 +100,40 @@
     }).catch(fallback);
   }
 
+  function initReveals(){
+    const selector='.job-card,.activity-card,.vol-squad,.detachment-card,.document-card,.benefit-card,.campaign-card,.news-card,.application-item';
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let observer;
+    if('IntersectionObserver' in window){
+      observer=new IntersectionObserver(entries=>{
+        for(const entry of entries){
+          if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}
+        }
+      },{threshold:.08,rootMargin:'0px 0px 30px'});
+    }
+    function register(scope=document){
+      const nodes=[];
+      if(scope.nodeType===1&&scope.matches?.(selector))nodes.push(scope);
+      if(scope.querySelectorAll)nodes.push(...scope.querySelectorAll(selector));
+      nodes.forEach((el,order)=>{
+        if(el.classList.contains('motion-reveal'))return;
+        el.classList.add('motion-reveal');
+        el.style.setProperty('--reveal-order',String(Math.min(order,8)));
+        if(!observer||reduced.matches||document.documentElement.dataset.a11y==='1')el.classList.add('is-visible');
+        else observer.observe(el);
+      });
+    }
+    register();
+    const main=document.getElementById('main');
+    if(main){
+      const mutations=new MutationObserver(records=>{
+        for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)register(node);
+      });
+      mutations.observe(main,{childList:true,subtree:true});
+    }
+    document.addEventListener('prostart:a11y',()=>register());
+  }
+
   initHeroCarousel();
+  initReveals();
 })();

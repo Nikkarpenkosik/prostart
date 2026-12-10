@@ -522,3 +522,23 @@ html[data-a11y="1"] .winter-orb { display:none; }
   .winter-decoration-four,.winter-decoration-six,.winter-orb { display:none; }
   .winter-decoration-five { left:24px; }
 }
+
+/* Каскадное появление карточек и живые, но управляемые отклики интерфейса. */
+.motion-reveal { opacity:0; transform:translateY(24px) scale(.985); }
+.motion-reveal.is-visible { opacity:1; transform:none; animation:prostart-reveal .65s cubic-bezier(.2,.75,.25,1) backwards; animation-delay:calc(var(--reveal-order,0) * 65ms); }
+.motion-reveal.is-visible.job-card:hover,
+.motion-reveal.is-visible.detachment-card:hover { transform:translateY(-3px); }
+@keyframes prostart-reveal { from { opacity:0; transform:translateY(24px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+.button, .hero-controls button, .filter-submit { transition:transform .2s ease,box-shadow .2s ease,background .2s ease; }
+.button:hover, .filter-submit:hover { transform:translateY(-3px); box-shadow:0 9px 20px rgba(30,85,56,.18); }
+.button span[aria-hidden="true"], .button > span:last-child { display:inline-block; transition:transform .2s ease; }
+.button:hover span[aria-hidden="true"], .button:hover > span:last-child { transform:translateX(5px) rotate(-8deg); }
+.activity-card .activity-photo img, .vol-photos img { transition:transform .55s ease,box-shadow .3s ease; }
+.activity-card:hover .activity-photo img, .vol-photos img:hover { transform:scale(1.045) rotate(.4deg); }
+.nav-dropdown.open .nav-dropdown-panel { animation:prostart-menu-in .28s ease both; }
+@keyframes prostart-menu-in { from { opacity:0; transform:translateY(-9px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (prefers-reduced-motion:reduce) {
+  .motion-reveal,.motion-reveal.is-visible { opacity:1; transform:none !important; animation:none !important; }
+}
+html[data-a11y="1"] .motion-reveal { opacity:1 !important; transform:none !important; animation:none !important; }
+html[data-effects="off"] .motion-reveal { opacity:1 !important; transform:none !important; animation:none !important; }
