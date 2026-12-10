@@ -43,4 +43,19 @@ assert.match(css, /html\[data-a11y="1"\][^{]*(?:button|input)[^{]*\{[^}]*min-hei
 assert.match(css, /html\[data-a11y="1"\][^{]*:focus-visible[^{]*\{[^}]*outline:\s*3px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*\.source-note[^{]*\{[^}]*font-size:\s*16px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*\.campaign-body[^{]*\{[^}]*overflow-wrap:\s*anywhere/s);
-console.log('PASS: лимиты снега, остановка движения и усиленная доступность');
+assert.match(css, /\.header-inner\s*\{[^}]*width:\s*min\(1320px/s, 'Шапка должна иметь достаточную ширину для действий');
+assert.match(css, /@media \(max-width: 1400px\)[\s\S]*?\.primary-nav\.open\s*\{[^}]*display:\s*grid/s, 'На узком ноутбуке навигация должна сворачиваться');
+
+assert.match(css, /html\[data-a11y="1"\] \.mobile-menu-button\s*\{[^}]*display:\s*flex/s, 'В версии для слабовидящих меню должно сворачиваться');
+assert.match(css, /html\[data-a11y="1"\] \.primary-nav\s*\{[^}]*display:\s*none/s, 'Крупная навигация не должна вызывать overflow');
+assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.winter-decoration-one\s*\{ left: 14px; \}/, 'Левая снежинка не должна выходить за мобильный экран');
+assert.match(css, /\.winter-decoration-two\s*\{ right: 14px; \}/, 'Правая снежинка не должна вызывать мобильный overflow');
+assert.match(css, /@media \(max-width: 560px\)\s*\{\s*\.header-inner[^}]*\}\s*\.brand-copy small\s*\{ display: none; \}/, 'Компактная шапка не должна растягивать мобильный экран');
+
+const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const publicTop = serverSource.match(/const PUBLIC_TOP = new Set\(\[([^\]]+)\]\)/);
+assert.ok(publicTop, 'Должен существовать список публичных файлов');
+const publicFiles = [...publicTop[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
+assert.ok(publicFiles.includes('winter.css'), 'Сервер должен отдавать winter.css');
+assert.ok(publicFiles.includes('winter.js'), 'Сервер должен отдавать winter.js');
+console.log('PASS: лимиты снега, остановка движения, доступность и публичные файлы');

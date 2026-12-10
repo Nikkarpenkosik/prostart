@@ -292,7 +292,8 @@
   lightbox?.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lightbox&&!lightbox.hidden)closeLightbox();});
   document.addEventListener('click',e=>{
-    const img=e.target.closest('.activity-photo img, .vol-photos img, .campaign-poster img');
+    const trigger=e.target.closest('.activity-photo img, .vol-photos img, .campaign-poster img, .campaign-poster button');
+    const img=trigger?.tagName==='IMG'?trigger:trigger?.querySelector('img');
     if(!img)return;
     const card=img.closest('.activity-card');
     const caption=card?`${card.querySelector('h3')?.textContent||''} — ${card.querySelector('.activity-card-copy p')?.textContent||''}`:img.alt;
