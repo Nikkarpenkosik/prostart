@@ -18,8 +18,10 @@
 <script defer="" src="data/i18n.js"></script>
 <script defer="" src="demo-backend.js"></script>
 <script defer="" src="data/news.js"></script>
+<script defer="" src="data/hero-slides.js"></script>
 <script defer="" src="app.js"></script>
 <script defer="" src="winter.js"></script>
+<script defer="" src="motion.js"></script>
 </head>
 <body>
 <canvas aria-hidden="true" id="winterSnow"></canvas>
@@ -78,8 +80,18 @@
 <p>Подработка, первый опыт и новые навыки — в одном месте. Начни с того, что тебе интересно.</p>
 <div class="intro-proof"><span class="proof-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m12 3 7 3v5.5c0 4.2-2.8 7.2-7 9.5-4.2-2.3-7-5.3-7-9.5V6l7-3Z"></path><path d="m8.5 12 2.2 2.2 4.8-5"></path></svg></span><span>Изучай условия и задавай вопросы до отклика</span></div>
 </div>
-<div class="intro-art">
-<img alt="Трое молодых людей обсуждают учёбу и возможности в белорусском городе" class="intro-art-image" src="assets/belarus-youth.jpg"/>
+<div class="intro-art hero-carousel" id="heroCarousel" aria-label="Фотографии студенческих и волонтёрских отрядов" aria-roledescription="карусель">
+  <div class="hero-stage">
+    <img alt="Отряд ГГМК на «Гомельском ДСК», Гомель" class="hero-image is-active" id="heroImageA" src="assets/squads/ggmk-dsk-6493.jpg"/>
+    <img alt="" aria-hidden="true" class="hero-image" id="heroImageB" src="assets/squads/ggmk-dsk-6493.jpg"/>
+    <div class="hero-caption" id="heroCaption" aria-live="off"><strong id="heroTitle">Отряд ГГМК на «Гомельском ДСК»</strong><span id="heroMeta">Гомельский государственный машиностроительный колледж · Гомель</span></div>
+  </div>
+  <div class="hero-controls" hidden="">
+    <button aria-label="Предыдущая фотография" id="heroPrev" type="button">←</button>
+    <div aria-label="Выбор фотографии" class="hero-dots" id="heroDots" role="group"></div>
+    <button aria-label="Следующая фотография" id="heroNext" type="button">→</button>
+    <button aria-label="Приостановить смену фотографий" aria-pressed="false" class="hero-pause" id="heroPause" type="button">Пауза</button>
+  </div>
 </div>
 </div>
 <section aria-label="Молодёжь Беларуси" class="belarus-ribbon">

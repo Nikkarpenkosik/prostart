@@ -460,7 +460,7 @@ async function handleApi(req, res, url) {
 
 /* ---------- статические файлы ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
-const PUBLIC_TOP = new Set(['index.html', 'styles.css', 'winter.css', 'app.js', 'winter.js', 'demo-backend.js', 'data', 'assets', 'uploads', 'admin']);
+const PUBLIC_TOP = new Set(['index.html', 'styles.css', 'winter.css', 'app.js', 'winter.js', 'motion.js', 'demo-backend.js', 'data', 'assets', 'uploads', 'admin']);
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/admin') { res.writeHead(301, { Location: '/admin/' }); return res.end(); }
