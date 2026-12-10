@@ -302,6 +302,7 @@
     if(!on)delete document.documentElement.dataset.a11y;
     a11yBtn?.setAttribute('aria-pressed',String(on));
     try{localStorage.setItem('prostartA11y',on?'1':'0');}catch(_){}
+    document.dispatchEvent(new CustomEvent('prostart:a11y',{detail:{enabled:on}}));
   }
   a11yBtn?.addEventListener('click',()=>setA11y(document.documentElement.dataset.a11y!=='1'));
   try{if(localStorage.getItem('prostartA11y')==='1')setA11y(true);}catch(_){}
@@ -324,6 +325,7 @@
     document.documentElement.lang=be?'be':'ru';
     if(langBtn){langBtn.textContent=be?'РУ':'БЕЛ';langBtn.setAttribute('aria-label',be?'Пераключыць на рускую':'Переключить на белорусский');}
     try{localStorage.setItem('prostartLang',lang);}catch(_){}
+    document.dispatchEvent(new CustomEvent('prostart:lang',{detail:{lang}}));
   }
   langBtn?.addEventListener('click',()=>applyLang(document.documentElement.lang==='be'?'ru':'be'));
   try{if(localStorage.getItem('prostartLang')==='be')applyLang('be');}catch(_){}
