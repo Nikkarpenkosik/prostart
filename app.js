@@ -26,9 +26,14 @@
   const modal = $('#modalBackdrop'), modalContent = $('#modalContent');
   let currentPage = 'home';
   const squadPages = ['activity','rights','detachments'];
+  const volunteerPages = ['volunteer','volunteer-campaigns'];
   function closeSquadMenu(){
     $('#squadMenu')?.classList.remove('open');
     $('#squadMenuToggle')?.setAttribute('aria-expanded','false');
+  }
+  function closeVolunteerMenu(){
+    $('#volunteerMenu')?.classList.remove('open');
+    $('#volunteerMenuToggle')?.setAttribute('aria-expanded','false');
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icons = {
@@ -48,7 +53,9 @@
     // Меню «Студотряды»: подсвечиваем пункт и родителя, закрываем выпадающий список.
     $$('.nav-dropdown-item').forEach(b=>b.classList.toggle('active',b.dataset.nav===page));
     $('#squadMenuToggle')?.classList.toggle('active',squadPages.includes(page));
+    $('#volunteerMenuToggle')?.classList.toggle('active',volunteerPages.includes(page));
     closeSquadMenu();
+    closeVolunteerMenu();
     $('#primaryNav')?.classList.remove('open');
     $('#mobileMenuButton')?.setAttribute('aria-expanded','false');
     try { history.replaceState(null,'','#'+page); } catch (_) {}
@@ -59,14 +66,25 @@
     const nav=e.target.closest('[data-nav]');
     if(nav){e.preventDefault();showPage(nav.dataset.nav);}
   });
-  // Выпадающее меню «Студотряды»: открывается по клику, закрывается по клику вне меню и по Escape.
-  $('#squadMenuToggle')?.addEventListener('click',()=>{
-    const box=$('#squadMenu'),open=!box.classList.contains('open');
-    box.classList.toggle('open',open);
-    $('#squadMenuToggle').setAttribute('aria-expanded',String(open));
+  // Выпадающие меню: клик, закрытие вне меню и возврат фокуса по Escape.
+  for(const key of ['squad','volunteer']){
+    const box=$('#'+key+'Menu'),toggle=$('#'+key+'MenuToggle');
+    toggle?.addEventListener('click',()=>{
+      const open=!box.classList.contains('open');
+      closeSquadMenu();closeVolunteerMenu();
+      box.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));
+    });
+  }
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('#squadMenu'))closeSquadMenu();
+    if(!e.target.closest('#volunteerMenu'))closeVolunteerMenu();
   });
-  document.addEventListener('click',e=>{if(!e.target.closest('#squadMenu'))closeSquadMenu();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#squadMenu')?.classList.contains('open')){closeSquadMenu();$('#squadMenuToggle')?.focus();}});
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    const key=['squad','volunteer'].find(k=>$('#'+k+'Menu')?.classList.contains('open'));
+    if(!key)return;
+    closeSquadMenu();closeVolunteerMenu();$('#'+key+'MenuToggle')?.focus();
+  });
   const menu=$('#mobileMenuButton');
   menu?.addEventListener('click',()=>{const nav=$('#primaryNav');const open=!nav.classList.contains('open');nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));});
   window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)||'home'));
@@ -153,6 +171,27 @@
       </article>`;
     }).join('');
   }
+  // Актуальные наборы: только проверенные объявления организаций, без смешивания с вакансиями.
+  function renderVolunteerCampaigns(items){
+    const box=$('#volunteerCampaignList');if(!box)return;
+    const campaigns=Array.isArray(items)?items:[];
+    if(!campaigns.length){
+      box.innerHTML='<div class="empty-state"><div class="empty-mark">♡</div><h3>Наборов пока нет</h3><p>Новые объявления появятся здесь после публикации модератором.</p></div>';
+      return;
+    }
+    box.innerHTML=campaigns.map(c=>{
+      const benefits=Array.isArray(c.benefits)?c.benefits:[];
+      const phone=String(c.phone||'').replace(/\D/g,'');
+      const source=safeHref(c.source);
+      return `<article class="campaign-card">
+        <div class="campaign-poster"><button type="button" aria-label="Увеличить плакат: ${esc(c.title)}"><img src="${esc(c.image)}" alt="Плакат: ${esc(c.title)}. ${esc(c.organization)}" loading="lazy"/></button><span>Нажми на плакат, чтобы увеличить</span></div>
+        <div class="campaign-body"><span class="eyebrow">НАБОР ВОЛОНТЁРОВ</span><h2>${esc(c.title)}</h2><p class="campaign-organization">${esc(c.organization)}</p><span class="campaign-city">${esc(c.city)}</span><p class="campaign-description">${esc(c.description)}</p>
+        ${benefits.length?`<h3>Что даёт участие</h3><ul class="campaign-benefits">${benefits.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
+        <div class="campaign-actions">${phone?`<a class="button button-primary" href="tel:+${phone}">Позвонить: ${esc(c.phone)}</a>`:''}${source!=='#'?`<a class="content-source" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Официальное объявление ↗</a>`:''}</div>
+        <p class="campaign-note">Условия участия уточняй у организатора по официальному источнику.</p></div>
+      </article>`;
+    }).join('');
+  }
   // «Спросить у ИИ»: короткое пояснение профессии. Ответ готовит сервер (ключ ИИ на сайте не хранится).
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-ask-ai]');if(!b||b.disabled)return;
@@ -185,20 +224,55 @@
     const a=e.target.closest('a[data-src]');if(!a)return;e.preventDefault();
     fetch(a.dataset.src).then(r=>r.blob()).then(b=>{const u=URL.createObjectURL(b);if(a.hasAttribute('download')){const t=document.createElement('a');t.href=u;t.download=a.dataset.name||'document.pdf';t.click();}else window.open(u,'_blank');});
   });
+  // NEWS_FEED_START
+  let newsItems = [], newsFilter = 'all';
+  function buildNewsItems(news, campaigns, gallery) {
+    const localCampaigns=(campaigns||[]).slice(0,1).map(c=>({id:'campaign-'+c.id,kind:'site',title:c.title,summary:[c.organization,c.city].filter(Boolean).join(' · '),sourceName:'ПРОСТАРТ · Актуальный набор',dateLabel:'',route:'volunteer-campaigns'}));
+    const external=(news||[]).slice(0,3).map(n=>({...n,kind:'news',external:true}));
+    const photos=(gallery||[]).slice(0,2).map(g=>({id:'gallery-'+g.id,kind:'site',title:g.name,summary:[g.school,g.city].filter(Boolean).join(' · '),sourceName:'ПРОСТАРТ · Фотогалерея',dateLabel:'',route:'activity'}));
+    return [...localCampaigns,...external,...photos].slice(0,6);
+  }
+  function newsCardsHtml(items, filter='all') {
+    const filtered=(items||[]).filter(x=>filter==='all'||x.kind===filter);
+    if(!filtered.length)return '<p class="news-empty">В этой подборке пока ничего нет.</p>';
+    return filtered.map(x=>{
+      if(x.external&&safeHref(x.url)==='#')return '';
+      const route=/^[a-z][a-z0-9-]*$/.test(x.route||'')?x.route:'';
+      if(!x.external&&!route)return '';
+      const attrs=x.external?`href="${esc(safeHref(x.url))}" target="_blank" rel="noopener noreferrer"`:`href="#${route}" data-nav="${route}"`;
+      return `<article class="news-card"><span class="news-card-kind">${esc(x.sourceName)}</span><h3><a ${attrs}>${esc(x.title)}</a></h3><p>${esc(x.summary)}</p>${x.publishedAt?`<time datetime="${esc(x.publishedAt)}">${esc(x.dateLabel)}</time>`:''}</article>`;
+    }).join('');
+  }
+  function renderNewsFeed(){
+    const list=$('#newsList');if(!list)return;
+    list.innerHTML=newsCardsHtml(newsItems,newsFilter);
+    document.querySelectorAll('[data-news-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.newsFilter===newsFilter)));
+  }
+  // NEWS_FEED_END
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('[data-news-filter]');if(!button)return;
+    const filter=button.dataset.newsFilter;if(!['all','site','news'].includes(filter))return;
+    newsFilter=filter;renderNewsFeed();
+  });
+
   function loadContent(){
-    const seed=window.SEED_CONTENT||{gallery:[],volunteers:[]};
+    const seed=window.SEED_CONTENT||{gallery:[],volunteers:[],volunteerCampaigns:[]};
     fetch('api/public',{headers:{Accept:'application/json'}})
       .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw new Error('no api');return r.json();})
       .then(d=>{
-        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderDocuments(d.documents);
+        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(d.volunteerCampaigns);renderDocuments(d.documents);
+        newsItems=buildNewsItems(window.PROSTART_NEWS,d.volunteerCampaigns,d.gallery);renderNewsFeed();
         const add=(d.vacancies||[]).filter(v=>!jobs.some(x=>x.id===v.id));
         if(add.length){jobs.push(...add);fillFilters();renderJobs();}
       })
-      .catch(()=>{renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);renderDocuments(seed.documents);});
+      .catch(()=>{
+        renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);renderVolunteerCampaigns(seed.volunteerCampaigns);renderDocuments(seed.documents);
+        newsItems=buildNewsItems(window.PROSTART_NEWS,seed.volunteerCampaigns,seed.gallery);renderNewsFeed();
+      });
   }
   loadContent();
 
-  // Лайтбокс: увеличение фото по клику (галерея отрядов и фото волонтёров).
+  // Лайтбокс: увеличение фото по клику (галерея, фото волонтёров и плакаты наборов).
   const lightbox=$('#lightbox');
   function openLightbox(src,alt,caption){
     if(!lightbox)return;
@@ -212,7 +286,7 @@
   lightbox?.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lightbox&&!lightbox.hidden)closeLightbox();});
   document.addEventListener('click',e=>{
-    const img=e.target.closest('.activity-photo img, .vol-photos img');
+    const img=e.target.closest('.activity-photo img, .vol-photos img, .campaign-poster img');
     if(!img)return;
     const card=img.closest('.activity-card');
     const caption=card?`${card.querySelector('h3')?.textContent||''} — ${card.querySelector('.activity-card-copy p')?.textContent||''}`:img.alt;

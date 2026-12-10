@@ -138,7 +138,34 @@ async function run() {
     }, session);
     assert.equal(volunteerUpdated.status, 200);
     assert.equal(volunteerUpdated.body.source, 'https://example.com/volunteer-squad', 'Редактирование карточки не должно стирать источник');
-    console.log('PASS: запуск бота, уведомления, рассылки и сохранение источников фото при редактировании');
+
+    const campaign = {
+      title: 'Тестовый набор в команду реагирования', organization: 'Тестовая организация', city: 'Гомельская область',
+      description: 'Проверка публикации актуального набора волонтёров.',
+      benefits: ['Знания и опыт', 'Дружное сообщество', 'Значимая помощь'], phone: '+375 (23) 256-85-71',
+      source: 'https://example.com/volunteer-campaign', image: 'assets/squads/test.jpg'
+    };
+    const invalidCampaign = await request('POST', '/api/admin/volunteer-campaigns', { ...campaign, phone: 'не телефон' }, session);
+    assert.equal(invalidCampaign.status, 400, 'Некорректный телефон набора должен быть отклонён');
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 3, 'Ошибка валидации не должна запускать рассылку');
+    const createdCampaign = await request('POST', '/api/admin/volunteer-campaigns', campaign, session);
+    assert.equal(createdCampaign.status, 201);
+    assert.equal(createdCampaign.body.phone, '+375 (23) 256-85-71');
+    const publicData = await request('GET', '/api/public');
+    assert.ok(publicData.body.volunteerCampaigns.some(x => x.id === createdCampaign.body.id), 'Набор должен появиться в публичном API');
+    const campaignBroadcasts = events().filter(x => x.type === 'broadcast');
+    assert.equal(campaignBroadcasts.length, 4, 'Только создание набора должно запускать рассылку');
+    assert.match(campaignBroadcasts.at(-1).text, /#volunteer-campaigns/);
+    assert.match(campaignBroadcasts.at(-1).text, /Тестовый набор в команду реагирования/);
+    const updatedCampaign = await request('PUT', `/api/admin/volunteer-campaigns/${createdCampaign.body.id}`, { ...campaign, title: 'Обновлённый набор' }, session);
+    assert.equal(updatedCampaign.status, 200);
+    assert.equal(updatedCampaign.body.title, 'Обновлённый набор');
+    assert.equal(updatedCampaign.body.createdAt, createdCampaign.body.createdAt, 'Редактирование должно сохранять дату создания');
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 4, 'Редактирование набора не должно запускать рассылку');
+    const deletedCampaign = await request('DELETE', `/api/admin/volunteer-campaigns/${createdCampaign.body.id}`, null, session);
+    assert.equal(deletedCampaign.status, 200);
+    assert.equal(events().filter(x => x.type === 'broadcast').length, 4, 'Удаление набора не должно запускать рассылку');
+    console.log('PASS: запуск бота, уведомления, рассылки, источники фото и управление актуальными наборами');
   } catch (error) {
     if (serverOutput) console.error(serverOutput);
     throw error;

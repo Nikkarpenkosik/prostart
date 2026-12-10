@@ -16,6 +16,7 @@
 <script defer="" src="data/seed-content.js"></script>
 <script defer="" src="data/i18n.js"></script>
 <script defer="" src="demo-backend.js"></script>
+<script defer="" src="data/news.js"></script>
 <script defer="" src="app.js"></script>
 </head>
 <body>
@@ -40,7 +41,13 @@
 <button class="nav-dropdown-item" data-nav="detachments" type="button"><b>Направления и вакансии</b><span>Семь профилей студотрядов и карточки вакансий.</span></button>
 </div>
 </div>
-<button class="nav-link" data-nav="volunteer" type="button">Волонтёрство</button>
+<div class="nav-dropdown" id="volunteerMenu">
+<button aria-controls="volunteerMenuPanel" aria-expanded="false" aria-haspopup="true" class="nav-link nav-dropdown-toggle" id="volunteerMenuToggle" type="button">Волонтёрство<svg aria-hidden="true" class="nav-caret" viewbox="0 0 12 12"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"></path></svg></button>
+<div aria-labelledby="volunteerMenuToggle" class="nav-dropdown-panel" id="volunteerMenuPanel">
+<button class="nav-dropdown-item" data-nav="volunteer" type="button"><b>Волонтёрские отряды</b><span>Команды, учреждения образования и добрые дела.</span></button>
+<button class="nav-dropdown-item" data-nav="volunteer-campaigns" type="button"><b>Актуальные наборы</b><span>Объявления организаций со ссылками на первоисточники.</span></button>
+</div>
+</div>
 <button class="nav-link" data-nav="documents" type="button">Нормативная база</button>
 <button class="nav-link" data-nav="parents" type="button">Родителям</button>
 <button class="nav-link" data-nav="submit" type="button">Организациям</button></nav>
@@ -74,6 +81,7 @@
 <div class="ribbon-mark"><img alt="Флаг Республики Беларусь" src="assets/belarus-flag.webp"/><b>БЕЛАРУСЬ</b></div>
 <div aria-hidden="true" class="ribbon-ornament right"></div>
 </section>
+<div class="home-workspace">
 <section aria-labelledby="finderTitle" class="finder-section">
 <div class="section-heading finder-heading">
 <div><div class="eyebrow"><span class="eyebrow-line"></span> ПОДБОРКА ВОЗМОЖНОСТЕЙ</div><h2 id="finderTitle">Найди подходящую вакансию</h2></div>
@@ -103,6 +111,12 @@
 <div aria-live="polite" class="jobs-grid" id="jobsGrid"></div>
 <div class="empty-state" hidden="" id="emptyState"><div class="empty-mark">—</div><h3>Пока ничего не нашлось</h3><p>Попробуй изменить фильтры — возможно, рядом есть другое направление.</p><button class="button button-outline" id="emptyReset" type="button">Сбросить фильтры</button></div>
 </section>
+<aside class="news-rail" id="newsRail" aria-labelledby="newsRailTitle">
+<details open><summary><span><small>ДОБРЫЕ НОВОСТИ</small><b id="newsRailTitle">В фокусе</b></span><span aria-hidden="true">↗</span></summary>
+<p class="news-rail-note">Материалы сайта и проверенные публикации со ссылками на источники.</p>
+<div class="news-filters" role="group" aria-label="Фильтр ленты"><button type="button" data-news-filter="all" aria-pressed="true">Все</button><button type="button" data-news-filter="site" aria-pressed="false">На сайте</button><button type="button" data-news-filter="news" aria-pressed="false">Новости</button></div>
+<div class="news-list" id="newsList" aria-live="polite"></div></details></aside>
+</div>
 <section class="safety-band">
 <div class="safety-symbol"><svg aria-hidden="true" viewbox="0 0 56 56"><path d="M28 5 47 13v13c0 11.4-7.5 19.2-19 25C16.5 45.2 9 37.4 9 26V13L28 5Z"></path><path d="m19 27 6 6 13-14"></path></svg></div>
 <div><div class="eyebrow">УВЕРЕННЫЙ СТАРТ</div><h2>Узнай, что даёт студотряд</h2><p>Зарплата, налоговые льготы, гарантии и права участников.</p></div>
@@ -161,6 +175,12 @@
 <p class="source-note">Данные по Республике Беларусь: <a href="https://belta.by/society/view/v-belarusi-okolo-70-tys-molodyh-volonterov-okazyvajut-pomosch-po-raznym-napravlenijam-752412-2025/" target="_blank" rel="noopener noreferrer">БелТА, 04.12.2025 ↗</a>. Ниже — примеры отрядов Гомеля и области; список пополняется отрядами со всей страны.</p>
 <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ОТРЯДЫ</div><h2>Наши волонтёрские отряды</h2></div></div>
 <div class="volunteer-list" id="volunteerList"></div>
+</div></section>
+<section class="page-view" data-page="volunteer-campaigns" id="page-volunteer-campaigns">
+<div class="subpage-hero rights-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ВОЛОНТЁРСКИЕ ИНИЦИАТИВЫ</div><h1>Актуальные<br/><em>наборы</em></h1><p>Объявления организаций о наборе волонтёров. Условия участия и контакты проверяй по ссылке на первоисточник.</p></div>
+<div class="volunteer-content campaign-content">
+<div class="notice-banner"><strong>ПРОВЕРЕННЫЙ ИСТОЧНИК</strong><span>Мы публикуем только сведения из объявления организации. Сроки, требования и порядок вступления не добавляем от себя.</span></div>
+<div class="campaign-list" id="volunteerCampaignList"></div>
 </div></section>
 <section class="page-view" data-page="documents" id="page-documents">
 <div class="subpage-hero detachment-hero"><div class="eyebrow"><span class="eyebrow-line"></span> ПРАВИЛА И ДОКУМЕНТЫ</div><h1>Нормативная<br/><em>база</em></h1><p>Нормативные документы, постановления, указы и ссылки на законодательство, определяющие порядок организации и деятельности студенческих отрядов в Республике Беларусь.</p></div>

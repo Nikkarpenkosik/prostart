@@ -22,6 +22,24 @@ window.SEED_CONTENT = {
       description: '«Об утверждении Инструкции о порядке организации деятельности студенческих отрядов» (с изменениями, включая постановление от 29.09.2025 № 170). Приложенный скан — редакция на 02.03.2015 (ИПС «ЭТАЛОН»); актуальный текст — по ссылке.',
       file: 'assets/docs/postanovlenie-mo-60-2012.pdf', preview: 'assets/docs/scan-60-1.jpg', link: 'https://prg.kz/Document/?doc_id=31213431', linkText: 'Актуальный текст ↗' }
   ],
+  volunteerCampaigns: [
+    {
+      id: 'redcrosscs2026',
+      title: 'Хотите делать мир добрее и безопаснее?',
+      organization: 'Гомельская областная организация Белорусского Красного Креста',
+      city: 'Гомельская область',
+      description: 'Гомельская областная организация Белорусского Красного Креста приглашает в команду реагирования на чрезвычайные ситуации.',
+      benefits: [
+        'Войти в дружное сообщество',
+        'Получить знания и опыт в сфере реагирования на чрезвычайные ситуации',
+        'Понять, насколько значима твоя помощь'
+      ],
+      phone: '+375 (23) 256-85-71',
+      source: 'https://redcross-gomel.by/news/hotite-delat-mir-dobree-i-bezopasnee/',
+      image: 'assets/volunteers/redcross-emergency-response.webp',
+      createdAt: '2026-12-10T11:44:12.102Z'
+    }
+  ],
   volunteers: [
     {
       id: 'v1', abbr: 'ГГМК', city: 'Гомель',

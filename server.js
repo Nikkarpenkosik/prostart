@@ -41,9 +41,10 @@ function loadDb() {
   let existing = null;
   try { existing = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* первый запуск */ }
   const seed = readSeed();
-  if (!existing) { const fresh = { gallery: seed.gallery, volunteers: seed.volunteers, documents: seed.documents || [], explanations: [], submissions: [] }; writeJson(DB_FILE, fresh); return fresh; }
+  if (!existing) { const fresh = { gallery: seed.gallery, volunteers: seed.volunteers, volunteerCampaigns: seed.volunteerCampaigns || [], documents: seed.documents || [], explanations: [], submissions: [] }; writeJson(DB_FILE, fresh); return fresh; }
   let changed = false;
   if (!existing.documents) { existing.documents = seed.documents || []; changed = true; } // база от прошлой версии
+  if (!existing.volunteerCampaigns) { existing.volunteerCampaigns = seed.volunteerCampaigns || []; changed = true; }
   if (!existing.explanations) { existing.explanations = []; changed = true; }
   if (changed) writeJson(DB_FILE, existing);
   return existing;
@@ -159,14 +160,14 @@ function checkDocUrl(url) {
   if (!DOC_URL.test(s) || !fs.existsSync(path.join(ROOT, s))) throw new HttpError(400, 'PDF: файл не найден, загрузи его заново');
   return s;
 }
-const IMG_URL = /^(uploads|assets\/(squads|docs))\/[A-Za-z0-9._-]+$/;
+const IMG_URL = /^(uploads|assets\/(squads|volunteers|docs))\/[A-Za-z0-9._-]+$/;
 function checkImageUrl(url, label) {
   const s = clean(url, 200, { required: true, label });
   if (!IMG_URL.test(s) || !fs.existsSync(path.join(ROOT, s))) throw new HttpError(400, `${label}: фото не найдено, загрузи его заново`);
   return s;
 }
 function usedImages() {
-  const set = new Set(); db.gallery.forEach(g => set.add(g.image)); (db.documents || []).forEach(d => { set.add(d.file); set.add(d.preview); }); db.volunteers.forEach(v => (v.photos || []).forEach(p => set.add(p))); return set;
+  const set = new Set(); db.gallery.forEach(g => set.add(g.image)); (db.documents || []).forEach(d => { set.add(d.file); set.add(d.preview); }); db.volunteers.forEach(v => (v.photos || []).forEach(p => set.add(p))); (db.volunteerCampaigns || []).forEach(c => set.add(c.image)); return set;
 }
 function dropUnused(urls) {
   const used = usedImages();
@@ -235,7 +236,7 @@ function publicVacancy(s) {
     description: s.description, tag: isVac ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false
   };
 }
-const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy) });
+const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy) });
 
 /* ---------- API ---------- */
 function sameOrigin(req) { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } }
@@ -287,6 +288,26 @@ function validateSquad(b, existing) {
       return o;
     }),
     photos: photosIn.map(p => checkImageUrl(p, 'Фото'))
+  };
+}
+function validateCampaign(b, existing) {
+  const image = b.image ? checkImageUrl(b.image, 'Плакат') : (existing && existing.image);
+  if (!image) throw new HttpError(400, 'Плакат: обязательное поле');
+  const benefits = Array.isArray(b.benefits) ? b.benefits : [];
+  if (benefits.length > 6) throw new HttpError(400, 'Не больше 6 пунктов');
+  const phone = clean(b.phone, 40, { label: 'Телефон' });
+  if (phone && !/^\+?[0-9][0-9\s()\-]{5,39}$/.test(phone)) throw new HttpError(400, 'Телефон: некорректный формат');
+  const source = cleanUrl(b.source, 'Источник');
+  if (!source) throw new HttpError(400, 'Источник: обязательное поле');
+  return {
+    id: existing ? existing.id : newId(),
+    title: clean(b.title, 160, { required: true, label: 'Название' }),
+    organization: clean(b.organization, 160, { required: true, label: 'Организация' }),
+    city: clean(b.city, 60, { required: true, label: 'Город' }),
+    description: clean(b.description, 1200, { required: true, label: 'Описание', multiline: true }),
+    benefits: benefits.map(x => clean(x, 180, { required: true, label: 'Пункт' })),
+    phone, source, image,
+    createdAt: existing ? existing.createdAt : new Date().toISOString()
   };
 }
 function validateDoc(b, existing) {
@@ -359,7 +380,7 @@ async function handleApi(req, res, url) {
     const users = loadUsers(); const me = users.find(x => x.login === s.login);
     if (me && me.mustChange) throw new HttpError(403, 'Сначала смени пароль', 'must_change');
 
-    if (route === '/api/admin/state' && method === 'GET') return send(res, 200, { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, explanations: db.explanations, aiEnabled: !!AI_KEY, submissions: db.submissions, categories: CATEGORIES });
+    if (route === '/api/admin/state' && method === 'GET') return send(res, 200, { gallery: db.gallery, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], documents: db.documents, explanations: db.explanations, aiEnabled: !!AI_KEY, submissions: db.submissions, categories: CATEGORIES });
     if (route === '/api/admin/upload' && method === 'POST') {
       const b = await readJsonBody(req, MAX_UPLOAD_JSON); return send(res, 201, { url: saveImage(b.dataUrl) });
     }
@@ -404,6 +425,17 @@ async function handleApi(req, res, url) {
       if (method === 'DELETE') { const [old] = db.volunteers.splice(i, 1); save(); dropUnused(old.photos || []); return send(res, 200, { ok: true }); }
     }
     if ((m = /^\/api\/admin\/volunteers\/([a-z0-9]+)\/move$/.exec(route)) && method === 'POST') { move(db.volunteers, m[1], (await readJsonBody(req, MAX_JSON)).dir); save(); return send(res, 200, { ok: true }); }
+
+    if (route === '/api/admin/volunteer-campaigns' && method === 'POST') {
+      const item = validateCampaign(await readJsonBody(req, MAX_JSON)); db.volunteerCampaigns.push(item); save();
+      tg.broadcast(`📣 Новый набор волонтёров!\n\n${item.title}\n${item.organization} · ${item.city}\n\nПодробнее: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/#volunteer-campaigns`);
+      return send(res, 201, item);
+    }
+    if ((m = /^\/api\/admin\/volunteer-campaigns\/([a-z0-9]+)$/.exec(route))) {
+      const i = db.volunteerCampaigns.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено');
+      if (method === 'PUT') { const old = db.volunteerCampaigns[i]; db.volunteerCampaigns[i] = validateCampaign(await readJsonBody(req, MAX_JSON), old); save(); dropUnused([old.image]); return send(res, 200, db.volunteerCampaigns[i]); }
+      if (method === 'DELETE') { const [old] = db.volunteerCampaigns.splice(i, 1); save(); dropUnused([old.image]); return send(res, 200, { ok: true }); }
+    }
 
     if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)$/.exec(route)) && method === 'DELETE') {
       const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено'); db.submissions.splice(i, 1); save(); return send(res, 200, { ok: true });

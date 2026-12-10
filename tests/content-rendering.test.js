@@ -32,4 +32,21 @@ context.renderVolunteerSquads([{
 const volunteers = boxes['#volunteerList'].innerHTML;
 assert.match(volunteers, /<a class="content-source" href="https:\/\/example\.com\/volunteer-source" target="_blank" rel="noopener noreferrer">Источник ↗<\/a>/,
   'У карточки волонтёров должна быть безопасная ссылка на источник');
-console.log('PASS: ссылки на источники выводятся в карточках студотрядов и волонтёров');
+assert.equal(typeof context.renderVolunteerCampaigns, 'function', 'Должен существовать вывод актуальных наборов');
+context.renderVolunteerCampaigns([{
+  title: 'Набор <script>alert(1)</script>', organization: 'Белорусский Красный Крест', city: 'Гомельская область',
+  description: 'Официально опубликованный набор в команду реагирования на чрезвычайные ситуации.',
+  benefits: ['Дружное сообщество', 'Знания и опыт в сфере ЧС', 'Значимость личной помощи'],
+  phone: '+375 (23) 256-85-71', source: 'https://redcross-gomel.by/news/hotite-delat-mir-dobree-i-bezopasnee/',
+  image: 'assets/volunteers/redcross-emergency-response.webp'
+}]);
+const campaigns = boxes['#volunteerCampaignList'].innerHTML;
+assert.ok(!campaigns.includes('<script>'), 'Название набора должно выводиться как текст');
+assert.match(campaigns, /Набор &lt;script&gt;/);
+assert.match(campaigns, /href="tel:\+375232568571"/);
+assert.match(campaigns, /href="https:\/\/redcross-gomel\.by\/news\/hotite-delat-mir-dobree-i-bezopasnee\/" target="_blank" rel="noopener noreferrer"/);
+assert.equal((campaigns.match(/<li>/g) || []).length, 3);
+assert.match(campaigns, /src="assets\/volunteers\/redcross-emergency-response\.webp"/);
+context.renderVolunteerCampaigns([]);
+assert.match(boxes['#volunteerCampaignList'].innerHTML, /empty-state/);
+console.log('PASS: безопасный вывод источников, волонтёров и актуальных наборов');
