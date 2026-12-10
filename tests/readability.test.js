@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const css=fs.readFileSync(path.join(root,'winter.css'),'utf8');
+assert.equal((html.match(/class="hero-title-line"/g)||[]).length,2,'Обе фразы H1 должны быть отдельными строками');
+assert.match(css,/\.hero-title-line\s*\{[^}]*display:\s*inline-block;[^}]*white-space:\s*nowrap;/s);
+assert.match(css,/\.home-intro h1\s*\{[^}]*font-size:\s*clamp\(42px, 4\.25vw, 58px\)/s);
+assert.match(css,/text-wrap:\s*balance;/,'Заголовки должны получать сбалансированные переносы');
+assert.match(css,/body::before\s*\{[^}]*opacity:\s*\.52;/s,'Зимний фон должен быть смягчён');
+assert.match(css,/--muted:\s*#4e5d53;/,'Вторичный текст должен быть темнее');
+assert.match(css,/@media \(max-width: 560px\)[\s\S]*?\.home-intro h1\s*\{[^}]*clamp\(29px, 8\.7vw, 38px\)/s);
+console.log('PASS: компактный H1, переносы и контрастные поверхности');

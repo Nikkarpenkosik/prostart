@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node dev.js",
     "set-password": "node set-password.js",
-    "test": "node tests/dev-command.test.js && node tests/content-rendering.test.js && node tests/admin-poster.test.js && node tests/news-feed.test.js && node tests/winter-behavior.test.js && node tests/telegram-integration.test.js"
+    "test": "node tests/dev-command.test.js && node tests/content-rendering.test.js && node tests/admin-poster.test.js && node tests/news-feed.test.js && node tests/readability.test.js && node tests/winter-behavior.test.js && node tests/telegram-integration.test.js"
   },
   "engines": { "node": ">=18" }
 }
