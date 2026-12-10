@@ -493,3 +493,32 @@ html[data-a11y="1"] .hero-controls { flex-wrap:wrap; }
 html[data-a11y="1"] .hero-controls button { min-width:52px; }
 html[data-a11y="1"] .hero-dots { flex-wrap:wrap; flex-basis:100%; order:4; }
 html[data-a11y="1"] .hero-dots button { width:52px; height:52px; }
+
+/* Насыщенная зимняя choreography: вращение, дрейф и движение орнамента. */
+#winterSnow { z-index:3; }
+.winter-decoration-four { top:35vh; right:16vw; width:38px; height:38px; animation:winter-spin 9s linear infinite; }
+.winter-decoration-five { top:72vh; left:20vw; width:62px; height:62px; color:#c10328; animation:winter-spin-drift 13s ease-in-out infinite alternate; }
+.winter-decoration-six { top:12vh; right:4vw; width:30px; height:30px; color:#b78210; animation:winter-spin 7s linear infinite reverse; }
+.winter-orb { position:fixed; z-index:0; width:16px; height:16px; border:3px solid rgba(193,3,40,.35); border-radius:50%; pointer-events:none; animation:winter-orb-travel 11s ease-in-out infinite alternate; }
+.winter-orb-one { top:31vh; left:8vw; }
+.winter-orb-two { top:66vh; right:9vw; width:23px; height:23px; border-color:rgba(40,110,68,.4); animation-duration:15s; }
+@keyframes winter-spin { to { transform:rotate(360deg); } }
+@keyframes winter-spin-drift { from { transform:translate(-14px,-18px) rotate(0); } to { transform:translate(20px,22px) rotate(300deg); } }
+@keyframes winter-orb-travel { from { transform:translate(-12px,-30px) scale(.8); } to { transform:translate(28px,35px) scale(1.25); } }
+.ribbon-ornament { animation:winter-ribbon 8s linear infinite; background-size:auto 140%; }
+@keyframes winter-ribbon { to { background-position:80px center; } }
+.proof-icon, .safety-symbol svg { transform-origin:center; animation:winter-icon-turn 9s ease-in-out infinite; }
+@keyframes winter-icon-turn { 0%,100% { transform:rotate(-5deg) translateY(0); } 50% { transform:rotate(8deg) translateY(-5px); } }
+html[data-effects="off"] .winter-decoration,
+html[data-effects="off"] .winter-orb,
+html[data-effects="off"] .ribbon-ornament,
+html[data-effects="off"] .proof-icon,
+html[data-effects="off"] .safety-symbol svg { animation:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  .winter-decoration,.winter-orb,.ribbon-ornament,.proof-icon,.safety-symbol svg { animation:none !important; }
+}
+html[data-a11y="1"] .winter-orb { display:none; }
+@media (max-width:820px) {
+  .winter-decoration-four,.winter-decoration-six,.winter-orb { display:none; }
+  .winter-decoration-five { left:24px; }
+}

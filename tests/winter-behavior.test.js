@@ -20,10 +20,11 @@ assert.equal(context.snowAllowed(true, false, false, '1'), false, 'Режим д
 assert.equal(context.snowAllowed(false, true, false, '1'), false, 'Reduced motion останавливает снег');
 assert.equal(context.snowAllowed(false, false, true, '1'), false, 'Скрытая вкладка останавливает снег');
 assert.equal(context.snowAllowed(false, false, false, '0'), false, 'Ручное отключение сохраняется');
-assert.equal(context.snowCount(390), 24);
-assert.equal(context.snowCount(679), 24);
-assert.equal(context.snowCount(680), 36);
-assert.equal(context.snowCount(1440), 36);
+assert.equal(context.snowCount(390), 48);
+assert.equal(context.snowCount(679), 48);
+assert.equal(context.snowCount(680), 96);
+assert.equal(context.snowCount(1440), 96);
+assert.match(source,/dataset\.effects\s*=\s*active\s*\?\s*'on'\s*:\s*'off'/);
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const a11yStart = appSource.indexOf('  // ACCESSIBILITY_BEHAVIOR_START');
 const a11yEnd = appSource.indexOf('  // ACCESSIBILITY_BEHAVIOR_END', a11yStart);
@@ -38,6 +39,7 @@ assert.match(appSource, /behavior:preferredScrollBehavior\(/, 'showPage долж
 assert.match(appSource, /matchMedia\('\(max-width:1180px\)'\)/, 'Мобильная лента настраивается при первой загрузке');
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'winter.css'), 'utf8');
+assert.match(css,/html\[data-effects="off"\][^{]*\.winter-decoration/);
 assert.match(css, /html\[data-a11y="1"\] body\s*\{[^}]*font-size:\s*20px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*(?:button|input)[^{]*\{[^}]*min-height:\s*52px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*:focus-visible[^{]*\{[^}]*outline:\s*3px/s);
