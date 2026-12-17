@@ -1,0 +1,71 @@
+name: prostart_mobile
+description: "ПРОСТАРТ — мобильный навигатор по вакансиям, студенческим отрядам и волонтёрству для молодёжи Беларуси."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/data/
+    - assets/images/
+    - assets/icon/app_icon.png
+
+  fonts:
+    # Manrope — основной шрифт интерфейса (OFL), Onest — заголовки (OFL).
+    # Для каждого начертания подключены латинский и кириллический наборы глифов.
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/manrope_latin_400.ttf
+          weight: 400
+        - asset: assets/fonts/manrope_cyrillic_400.ttf
+          weight: 400
+        - asset: assets/fonts/manrope_latin_500.ttf
+          weight: 500
+        - asset: assets/fonts/manrope_cyrillic_500.ttf
+          weight: 500
+        - asset: assets/fonts/manrope_latin_600.ttf
+          weight: 600
+        - asset: assets/fonts/manrope_cyrillic_600.ttf
+          weight: 600
+        - asset: assets/fonts/manrope_latin_700.ttf
+          weight: 700
+        - asset: assets/fonts/manrope_cyrillic_700.ttf
+          weight: 700
+        - asset: assets/fonts/manrope_latin_800.ttf
+          weight: 800
+        - asset: assets/fonts/manrope_cyrillic_800.ttf
+          weight: 800
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/onest_latin_600.ttf
+          weight: 600
+        - asset: assets/fonts/onest_cyrillic_600.ttf
+          weight: 600
+        - asset: assets/fonts/onest_latin_700.ttf
+          weight: 700
+        - asset: assets/fonts/onest_cyrillic_700.ttf
+          weight: 700
+        - asset: assets/fonts/onest_latin_800.ttf
+          weight: 800
+        - asset: assets/fonts/onest_cyrillic_800.ttf
+          weight: 800
