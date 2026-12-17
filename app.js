@@ -4,23 +4,22 @@
   const $ = (s, r=document) => r.querySelector(s);
   const $$ = (s, r=document) => [...r.querySelectorAll(s)];
   const data = window.APP_DATA || {};
-  const jobs = [...(data.jobs || [])].filter(j => !j.detachment && !j.isVolunteer && j.catalogCategory !== 'Студенческие отряды');
-  // Иллюстративные карточки общего каталога (не относятся к студотрядам).
-  const extraJobs = [
-    ['job-x01','Помощник в кофейне','Кофейня «Зёрна»','Гомель','Сервис','от 7 BYN/час','Гибкий график','Обслуживание гостей и поддержание порядка в зале.'],
-    ['job-x02','Ассистент фотостудии','Студия «Кадр»','Минск','Культура','от 10 BYN/час','По выходным','Подготовка реквизита, помощь фотографу и встреча клиентов.'],
-    ['job-x03','Помощник библиотекаря','Городская библиотека','Гомель','Образование','по договорённости','Неполный день','Расстановка книг, помощь посетителям и подготовка мероприятий.'],
-    ['job-x04','Оператор пункта выдачи','Пункт «Рядом»','Брест','Сервис','от 8 BYN/час','Сменный график','Выдача заказов, проверка комплектности и работа с каталогом.'],
-    ['job-x05','Помощник флориста','Салон «Лепесток»','Витебск','Торговля','от 7 BYN/час','Перед праздниками и по выходным','Подготовка цветов, упаковка букетов и помощь покупателям.'],
-    ['job-x06','Контент-ассистент','Медиа-мастерская','Минск','Онлайн','от 100 BYN за проект','Удалённо','Подготовка коротких описаний и подбор иллюстраций для публикаций.'],
-    ['job-x07','Помощник администратора','Спортивный центр «Старт»','Гомель','Спорт','от 8 BYN/час','Вечерние смены','Встреча посетителей, помощь с расписанием и регистрацией.'],
-    ['job-x08','Упаковщик заказов','Магазин подарков «Лавка»','Могилёв','Логистика','от 7 BYN/час','Частичная занятость','Комплектация небольших заказов, упаковка и маркировка.'],
-    ['job-x09','Помощник на выставке','Выставочный центр','Гродно','Культура','от 75 BYN за смену','По расписанию мероприятий','Навигация гостей и помощь организаторам выставки.'],
-    ['job-x10','Младший помощник дизайнера','Студия «Форма»','Минск','Дизайн','по договорённости','Проектная занятость','Подготовка макетов, поиск референсов и систематизация материалов.'],
-    ['job-x11','Сотрудник летней площадки','Парк семейного отдыха','Гомель','Сервис','от 8 BYN/час','Сезонная занятость','Помощь посетителям, контроль очереди и информационная поддержка.'],
-    ['job-x12','Помощник в зоомагазине','Магазин «Лапа»','Брест','Торговля','от 7 BYN/час','Неполный день','Консультация покупателей по ассортименту под руководством сотрудника.']
-  ].map(([id,title,employer,city,category,pay,schedule,short])=>({id,title,employer,city,category,pay,schedule,short,ageLabel:'Возрастные условия уточняются у работодателя',description:short+' Перед откликом уточни обязанности, оформление и требования к возрасту.',requirements:['Внимательность и ответственность','Готовность соблюдать правила организации','Условия допуска и график уточняются'],tag:'Вакансия',detachment:false}));
-  jobs.push(...extraJobs);
+  const catalogJobs = [...(data.jobs || [])].filter(j => !j.detachment && !j.isVolunteer && j.catalogCategory !== 'Студенческие отряды');
+  // Реальные вакансии из открытых источников (data/vacancies.js). Выдуманных карточек здесь нет:
+  // обычные вакансии приходят только из снимка фида и от организаций, прошедших модерацию.
+  const feed = window.VACANCY_FEED || {};
+  const feedJobs = (feed.items || []).filter(Boolean).map(v => ({...v, tag: v.tag || 'Вакансия'}));
+  // VACANCY_PURE_START
+  // Статусы вакансии: open (по умолчанию), filled, expired, archived. В каталоге — только открытые и не просроченные.
+  function effectiveStatus(j, now = Date.now()) {
+    if (j.status && j.status !== 'open') return j.status;
+    if (j.validUntil) { const t = new Date(j.validUntil).getTime(); if (Number.isFinite(t) && t < now) return 'expired'; }
+    return 'open';
+  }
+  function isJobOpen(j, now = Date.now()) { return effectiveStatus(j, now) === 'open'; }
+  // VACANCY_PURE_END
+  const allJobs = [...catalogJobs, ...feedJobs];
+  const jobs = allJobs.filter(j => isJobOpen(j));
   const profiles = data.detachments || [];
   const detachmentJobs = window.DETACHMENT_VACANCIES || [];
   const modal = $('#modalBackdrop'), modalContent = $('#modalContent');
@@ -36,6 +35,13 @@
     $('#volunteerMenuToggle')?.setAttribute('aria-expanded','false');
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeHref = u => /^https?:\/\//i.test(u || '') ? u : '#';
+  function formatDate(value){ const t = new Date(value); return Number.isFinite(t.getTime()) ? t.toLocaleDateString('ru-RU') : ''; }
+  function sourceRef(j){
+    const url = safeHref(j.sourceUrl || '');
+    const name = esc(j.sourceName || 'Открытый источник');
+    return url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
+  }
   const icons = {
     helmet:'<path d="M3 15a9 9 0 0 1 18 0v2H3z"/><path d="M12 6v9M3 15h18M7 17v2m10-2v2"/>',
     users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -111,10 +117,17 @@
   }
   function renderJobs(){
     const list=filteredJobs(), grid=$('#jobsGrid'); if(!grid)return;
-    grid.innerHTML=list.map(j=>`<article class="job-card"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p><div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
+    grid.innerHTML=list.map(j=>`<article class="job-card"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p>${j.sourceName||j.sourceUrl?`<p class="job-source">Источник: ${sourceRef(j)}</p>`:''}<div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
     $('#resultsCount').textContent=`${list.length} ${plural(list.length,['предложение','предложения','предложений'])}`;
     $('#emptyState').hidden=!!list.length;
     grid.hidden=!list.length;
+    if(!list.length){
+      const none=jobs.length===0;
+      const title=$('#emptyStateTitle'), text=$('#emptyStateText'), reset=$('#emptyReset');
+      if(title)title.textContent=none?'Опубликованных вакансий пока нет':'Пока ничего не нашлось';
+      if(text)text.textContent=none?'Сюда попадают только реальные предложения: из открытых источников и от организаций после проверки модератором. Официальный банк вакансий — по ссылке выше.':'Попробуй изменить фильтры — возможно, рядом есть другое направление.';
+      if(reset)reset.hidden=none;
+    }
   }
   function plural(n,forms){const x=n%100,y=n%10;return forms[x>10&&x<20?2:y>1&&y<5?1:y===1?0:2];}
   ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),renderJobs));
@@ -131,9 +144,29 @@
   function getApplications(){try{return JSON.parse(localStorage.getItem('prostartApplications')||'[]')}catch{return[]}}
   function saveApplication(item){const a=getApplications();if(!a.some(x=>x.id===item.id)){a.unshift({...item,date:new Date().toLocaleDateString('ru-RU')});localStorage.setItem('prostartApplications',JSON.stringify(a));}updateCount();}
   function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
-  function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`, 'vacancy-modal');$('#applyJob').addEventListener('click',()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast('Вакансия добавлена в «Мои отклики»');});}
+  function openJob(id){
+    const j=allJobs.find(x=>x.id===id); if(!j)return;
+    const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j);
+    const sourceNote=j.sourceName||j.sourceUrl?`<p class="modal-source">Источник: ${sourceRef(j)}${j.validUntil?` · актуально до ${esc(formatDate(j.validUntil))}`:''}${j.publishedAt?` · опубликовано ${esc(formatDate(j.publishedAt))}`:''}</p>`:'';
+    const closedNote=status!=='open'?`<p class="modal-status-note">${status==='filled'?'Набор по этой вакансии уже завершён.':'Объявление снято с публикации или срок его актуальности истёк.'}${external!=='#'?` Проверить статус: ${sourceRef(j)}.`:''}</p>`:'';
+    const actions=status!=='open'?'':external!=='#'?`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a><button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Отклик подаётся на сайте источника — мы не передаём твои данные третьим лицам.</span></div>`:`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
+    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}${sourceNote}${closedNote}${actions}`, 'vacancy-modal');
+    const save=()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast(j.sourceUrl?'Вакансия сохранена в «Мои отклики»':'Вакансия добавлена в «Мои отклики»');};
+    $('#applyJob')?.addEventListener('click',save);
+    $('#saveJob')?.addEventListener('click',save);
+  }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(b)openJob(b.dataset.job);});
-  function renderApplications(){const a=getApplications(),list=$('#applicationsList');if(!list)return;list.innerHTML=a.map(x=>`<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p></div><button class="text-button" data-remove-app="${esc(x.id)}">Удалить</button></article>`).join('');$('#applicationsEmpty').hidden=!!a.length;$('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;}
+  // Статус сохранённого отклика: вакансия ещё открыта, закрыта или уже удалена из каталога.
+  function applicationStatus(id){
+    const j=allJobs.find(x=>x.id===id)||detachmentJobs.find(x=>x.id===id);
+    if(!j)return '<span class="application-status is-removed">Вакансия снята с публикации</span>';
+    if(detachmentJobs.includes(j))return '<span class="application-status is-open">Перечень студотрядов 2026</span>';
+    const s=effectiveStatus(j);
+    if(s==='filled')return '<span class="application-status is-closed">Набор завершён</span>';
+    if(s==='expired'||s==='archived')return '<span class="application-status is-closed">Объявление неактуально</span>';
+    return '<span class="application-status is-open">Актуально</span>';
+  }
+  function renderApplications(){const a=getApplications(),list=$('#applicationsList');if(!list)return;list.innerHTML=a.map(x=>`<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p>${applicationStatus(x.id)}</div><button class="text-button" data-remove-app="${esc(x.id)}">Удалить</button></article>`).join('');$('#applicationsEmpty').hidden=!!a.length;$('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;}
   document.addEventListener('click',e=>{const b=e.target.closest('[data-remove-app]');if(!b)return;localStorage.setItem('prostartApplications',JSON.stringify(getApplications().filter(x=>x.id!==b.dataset.removeApp)));renderApplications();updateCount();});
   updateCount();
   function toast(message){const el=$('#toastRegion');if(!el)return;el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),2600);}
@@ -159,7 +192,6 @@
   }
 
   // Волонтёрские отряды (данные — с сервера или из data/seed-content.js).
-  const safeHref=u=>/^https?:\/\//i.test(u||'')?u:'#';
   function renderVolunteerSquads(items){
     const box=$('#volunteerList');if(!box)return;
     box.innerHTML=(items||[]).map(v=>{
@@ -268,8 +300,8 @@
       .then(d=>{
         renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(d.volunteerCampaigns);renderDocuments(d.documents);
         newsItems=buildNewsItems(window.PROSTART_NEWS,d.volunteerCampaigns,d.gallery);renderNewsFeed();
-        const add=(d.vacancies||[]).filter(v=>!jobs.some(x=>x.id===v.id));
-        if(add.length){jobs.push(...add);fillFilters();renderJobs();}
+        const add=(d.vacancies||[]).filter(v=>isJobOpen(v)&&!allJobs.some(x=>x.id===v.id));
+        if(add.length){allJobs.push(...add);jobs.push(...add);fillFilters();renderJobs();}
       })
       .catch(()=>{
         renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);renderVolunteerCampaigns(seed.volunteerCampaigns);renderDocuments(seed.documents);

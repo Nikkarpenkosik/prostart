@@ -7,7 +7,16 @@
 server-data/users.json
 server-data/tg-bot.json
 server-data/*.tmp
+server-data/*.tmp.*
+server-data/*.lock
+server-data/sessions/
+server-data/rate.json
+server-data/ai-state.json
+server-data/tg-offset.json
+server-data/admin-initial-password.txt
 
 # Зависимости и временные файлы тестов
 node_modules/
 tests/.tmp-*/
+# Кэш описаний вакансий rework.by (создаёт scripts/import-vacancies.js)
+.cache/

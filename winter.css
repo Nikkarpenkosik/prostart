@@ -209,7 +209,8 @@ body::before {
 }
 @media (max-width: 680px) {
   body::before { background-position: 42% top; }
-  .snow-toggle { position: fixed; right: 14px; bottom: 14px; z-index: 45; min-height: 40px; background: var(--surface); box-shadow: 0 7px 22px rgba(30, 85, 56, .18); }
+  .snow-toggle { min-height: 36px; padding: 6px 9px; background: var(--surface); box-shadow: none; }
+  .snow-toggle span { display: none; }
   .home-intro { padding: 28px 20px 24px; border-radius: 22px; }
   .intro-copy { padding: 0; }
   .intro-art { border-width: 3px; }
@@ -399,10 +400,19 @@ html[data-a11y="1"] .job-modal { overflow-wrap: anywhere; }
   .my-apps-link { gap: 4px; }
   .my-apps-link > span:nth-child(2) { display: none; }
 }
+/* V24: на телефонах шапка в две строки — логотип и меню сверху, кнопки инструментов рядом снизу.
+   Раньше «Эффекты» уезжали в position: fixed и из-за backdrop-filter шапки накладывались на «Версию для слабовидящих». */
 @media (max-width: 560px) {
-  .header-inner { width: calc(100% - 28px); gap: 10px; }
+  .site-header { position: relative; top: 0; }
+  .header-inner { width: calc(100% - 28px); flex-wrap: wrap; min-height: 0; padding: 8px 0; gap: 6px 10px; }
+  .brand { order: 1; }
   .brand-copy small { display: none; }
-  .header-actions { gap: 7px; }
+  .mobile-menu-button { order: 2; margin-left: auto; }
+  .header-actions { order: 3; flex: 0 0 100%; margin: 0; gap: 6px; }
+  .header-actions > button { flex: 1 1 0; min-width: 0; min-height: 40px; height: 40px; justify-content: center; }
+  .my-apps-link { padding: 0; }
+  .snow-toggle { min-height: 40px; }
+  .primary-nav { top: 100%; }
 }
 
 
@@ -436,6 +446,7 @@ body::before { opacity: .52; }
   --line-strong: #74847a;
 }
 .hero-title-line { display: inline-block; white-space: nowrap; }
+@media (max-width: 820px) { .hero-title-line { white-space: normal; } }
 .home-intro {
   grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
   gap: 30px;
@@ -444,7 +455,10 @@ body::before { opacity: .52; }
 }
 .home-intro h1 { font-size: clamp(42px, 4.25vw, 58px); letter-spacing: -.065em; }
 h2, h3, .vol-squad h2, .subpage-hero h1 { text-wrap: balance; }
-.vol-school, .activity-card-copy p, .job-employer, .job-location { overflow-wrap: break-word; }
+.vol-school, .activity-card-copy p, .job-employer, .job-location,
+.job-card, .job-modal, .document-card, .campaign-card, .news-card,
+.application-item, .application-row, .moderation-row, .detachment-card, .vol-squad,
+.campaign-body, .campaign-actions, .footer-main, .site-footer { overflow-wrap: anywhere; }
 .filter-panel, .news-rail, .job-card, .subpage-hero,
 .document-card, .mission-panel, .eligibility-panel,
 .partner-submit-panel, .campaign-card, .vol-squad {
@@ -453,7 +467,13 @@ h2, h3, .vol-squad h2, .subpage-hero h1 { text-wrap: balance; }
 }
 :root[data-theme="dark"] body::before { opacity: .28; }
 @media (max-width: 820px) {
-  .home-intro h1 { font-size: clamp(34px, 6vw, 46px); }
+  .home-intro { gap: 18px; }
+  .home-intro h1 { font-size: clamp(30px, 5.6vw, 46px); }
+}
+/* На узких планшетах и крупных телефонах шапка героя и её управление не помещаются в две колонки — складываем столбцом. */
+@media (max-width: 760px) {
+  .home-intro { display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+  .hero-carousel { min-height: 300px; }
 }
 @media (max-width: 560px) {
   .home-intro h1 { font-size: clamp(29px, 8.7vw, 38px); }
@@ -482,6 +502,12 @@ h2, h3, .vol-squad h2, .subpage-hero h1 { text-wrap: balance; }
   .hero-dots { gap:2px; }
   .hero-dots button { min-width:20px; width:20px; min-height:28px; height:28px; }
   .hero-controls .hero-pause { min-width:56px; padding:0 7px; font-size:10px; }
+}
+@media (max-width:380px) {
+  .hero-controls { gap:3px; }
+  .hero-dots { gap:1px; }
+  .hero-dots button { min-width:17px; width:17px; min-height:24px; height:24px; }
+  .hero-controls .hero-pause { min-width:44px; padding:0 4px; }
 }
 @media (prefers-reduced-motion:reduce) { .hero-image { transition:none; transform:none; } }
 html[data-a11y="1"] .hero-image { transition:none; transform:none; }
@@ -542,3 +568,13 @@ html[data-a11y="1"] .winter-orb { display:none; }
 }
 html[data-a11y="1"] .motion-reveal { opacity:1 !important; transform:none !important; animation:none !important; }
 html[data-effects="off"] .motion-reveal { opacity:1 !important; transform:none !important; animation:none !important; }
+
+/* Источник вакансии и статусы сохранённых откликов: реальные предложения из фидов и от модератора. */
+.job-source, .modal-source { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.job-source { margin: 0 0 12px; }
+.job-source a, .modal-source a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.modal-status-note { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-tint); border: 1px solid var(--gold); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.application-status { display: inline-block; margin-top: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .02em; }
+.application-status.is-open { background: rgba(40, 110, 68, .12); color: var(--green); }
+.application-status.is-closed { background: rgba(245, 192, 54, .22); color: var(--gold-text); }
+.application-status.is-removed { background: rgba(193, 3, 40, .1); color: var(--red); }

@@ -7,7 +7,10 @@
     "start": "node server.js",
     "dev": "node dev.js",
     "set-password": "node set-password.js",
-    "test": "node tests/dev-command.test.js && node tests/content-rendering.test.js && node tests/admin-poster.test.js && node tests/news-feed.test.js && node tests/readability.test.js && node tests/motion-behavior.test.js && node tests/winter-behavior.test.js && node tests/telegram-integration.test.js"
+    "import-vacancies": "node scripts/import-vacancies.js",
+    "export-seed": "node scripts/export-seed-json.js",
+    "serve:php": "php -S 127.0.0.1:3000 router.php",
+    "test": "node tests/dev-command.test.js && node tests/content-rendering.test.js && node tests/admin-poster.test.js && node tests/news-feed.test.js && node tests/readability.test.js && node tests/motion-behavior.test.js && node tests/winter-behavior.test.js && node tests/telegram-integration.test.js && node tests/vacancy-feed.test.js && node tests/php-backend.test.js"
   },
   "engines": { "node": ">=18" }
 }

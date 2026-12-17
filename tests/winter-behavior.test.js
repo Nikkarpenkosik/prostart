@@ -52,7 +52,10 @@ assert.match(css, /html\[data-a11y="1"\] \.mobile-menu-button\s*\{[^}]*display:\
 assert.match(css, /html\[data-a11y="1"\] \.primary-nav\s*\{[^}]*display:\s*none/s, 'Крупная навигация не должна вызывать overflow');
 assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.winter-decoration-one\s*\{ left: 14px; \}/, 'Левая снежинка не должна выходить за мобильный экран');
 assert.match(css, /\.winter-decoration-two\s*\{ right: 14px; \}/, 'Правая снежинка не должна вызывать мобильный overflow');
-assert.match(css, /@media \(max-width: 560px\)\s*\{\s*\.header-inner[^}]*\}\s*\.brand-copy small\s*\{ display: none; \}/, 'Компактная шапка не должна растягивать мобильный экран');
+assert.match(css, /@media \(max-width: 560px\)\s*\{\s*\.site-header\s*\{[^}]*top:\s*0;[^}]*\}\s*\.header-inner\s*\{[^}]*flex-wrap:\s*wrap/s, 'На телефоне шапка переносится в две строки и не оставляет зазор сверху');
+assert.doesNotMatch(css, /\.snow-toggle\s*\{[^}]*position:\s*fixed/, 'Кнопка эффектов не должна «уезжать» под backdrop-filter шапки');
+assert.match(css, /\.header-actions\s*\{[^}]*order:\s*3;[^}]*flex:\s*0 0 100%/s, 'Кнопки инструментов на телефоне занимают отдельную строку');
+assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8'), /\.site-header\s*\{\s*top:\s*37px;\s*\}/, 'У шапки не должно быть отступа 37px под удалённую демо-плашку');
 
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const publicTop = serverSource.match(/const PUBLIC_TOP = new Set\(\[([^\]]+)\]\)/);

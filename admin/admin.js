@@ -23,7 +23,7 @@
     let r;
     try {
       r = await fetch('../api/admin' + path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    } catch { throw new Error('Сервер недоступен. Запущен ли node server.js?'); }
+    } catch { throw new Error('Сервер недоступен. Проверь, что сайт запущен.'); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error || 'Ошибка запроса'); e.status = r.status; e.code = d.code; throw e; }
     return d;

@@ -349,7 +349,7 @@ h1 em { color: var(--red); font-style: normal; }
 @media (max-width: 560px) {
   body { font-size: 16px; }
   .prototype-strip { min-height: 37px; padding: 7px 14px; font-size: 10px; line-height: 1.35; }
-  .site-header { top: 37px; }
+  .site-header { top: 0; }
   .header-inner { width: calc(100% - 28px); min-height: 65px; gap: 10px; }
   .brand { gap: 7px; }
   .brand-mark { width: 34px; height: 34px; }

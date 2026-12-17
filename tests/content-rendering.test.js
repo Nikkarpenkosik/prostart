@@ -12,6 +12,7 @@ const boxes = {};
 const context = {
   $: selector => (boxes[selector] ||= { innerHTML: '' }),
   esc: value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])),
+  safeHref: value => /^https?:\/\//i.test(value || '') ? value : '#',
   plural: (number, forms) => forms[number === 1 ? 0 : 1]
 };
 vm.createContext(context);

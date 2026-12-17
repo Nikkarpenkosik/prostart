@@ -1,0 +1,28 @@
+# ПРОСТАРТ — Apache: PHP-бэкенд (/api/* → api/index.php) и запрет доступа к служебным файлам.
+# Требуется mod_rewrite и AllowOverride All (или хотя бы FileInfo + Options + AuthConfig) — обычная настройка shared-хостинга.
+Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Все запросы /api/* уходят в единый PHP-контроллер. Сам api/index.php повторно не переписываем.
+  RewriteRule ^api/(?!index\.php$)(.*)$ api/index.php [L,QSA]
+
+  # Служебные каталоги и файлы наружу не отдаём.
+  RewriteRule ^(?:server-data|scripts|tests|docs|examples|templates|api/lib|api/cli)(?:/|$) - [F,L]
+  RewriteRule ^\.env(?:\.|$) - [F,L]
+  RewriteRule \.md$ - [F,L]
+  RewriteRule ^(?:server\.js|auth\.js|tg-bot\.js|dev\.js|set-password\.js|package(?:-lock)?\.json|router\.php)$ - [F,L]
+</IfModule>
+
+# Запасная защита dot-файлов (.env, .git и т. п.), если mod_rewrite выключен.
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
