@@ -105,13 +105,13 @@ node server.js          # или: npm start
 - `.htaccess` — правила Apache: `/api/*` → `api/index.php` и запрет доступа к служебным файлам.
 - `.env.example` — образец `.env` со всеми настройками (Telegram, DeepSeek, безопасность).
 - `docs/PHP-BACKEND.md` — установка PHP-версии на хостинг, настройки, отличия от Node-версии.
-- `scripts/import-vacancies.js` — импорт вакансий из API rabota.by и rework.by, XML/RSS- и JSON-фидов в `data/vacancies.js` (`npm run import-vacancies -- --source rework`).
+- `scripts/import-vacancies.js` — импорт вакансий из API rabota.by и rework.by, официального поиска ГСЗ (временная занятость учащейся молодёжи), XML/RSS- и JSON-фидов в `data/vacancies.js` (`npm run import-vacancies -- --source gsz`).
 - `scripts/export-seed-json.js` — экспорт `data/seed-content.js` в `data/seed-content.json` для PHP.
 - `docs/VACANCY-SOURCES.md` — обзор бесплатных источников вакансий Беларуси и правила импорта.
 - `docs/VACANCY-LIFECYCLE.md` — жизненный цикл вакансии: статусы, закрытие набора, уведомления откликнувшихся.
 - `staff/index.html` — отдельная демонстрационная панель модератора.
 - `staff/staff.css`, `staff/staff.js` — оформление и логика панели.
-- `assets/` — эмблема БРСМ, флаг, орнамент и иллюстрация главной страницы.
+- `assets/` — эмблема БРСМ, иконки сайта (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, PNG 16/32/48), флаг, орнамент и иллюстрация главной страницы.
 - `templates/prostart-partner-template.csv` — CSV-шаблон для организаций.
 - `examples/` — демонстрационный CSV с вымышленными программными предложениями.
 - `docs/` — дорожная карта и схема будущего серверного разграничения доступа.

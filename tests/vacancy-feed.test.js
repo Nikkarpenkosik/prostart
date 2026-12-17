@@ -19,6 +19,18 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.match(html, /<script[^>]+src="data\/vacancies\.js"/, 'index.html подключает снимок фида вакансий');
 assert.match(html, /id="emptyStateTitle"/, 'Пустое состояние каталога объясняет, откуда берутся вакансии');
 
+// 1b. Иконка сайта (favicon) подключена и на сайте, и в админке; файлы существуют.
+for (const [pageFile, prefix] of [['index.html', 'assets/'], ['admin/index.html', '../assets/']]) {
+  const pageHtml = fs.readFileSync(path.join(root, pageFile), 'utf8');
+  for (const icon of ['favicon.ico', 'favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png']) {
+    assert.ok(pageHtml.includes(`${prefix}${icon}`), `${pageFile} подключает ${icon}`);
+    const iconFile = path.join(root, 'assets', icon);
+    assert.ok(fs.existsSync(iconFile) && fs.statSync(iconFile).size > 100, `assets/${icon} существует и не пуст`);
+  }
+  assert.match(pageHtml, /rel="icon"/, `${pageFile} содержит rel="icon"`);
+  assert.match(pageHtml, /rel="apple-touch-icon"/, `${pageFile} содержит apple-touch-icon`);
+}
+
 // 2. Статусы жизненного цикла: в каталог попадают только открытые и не просроченные.
 const start = appSource.indexOf('  // VACANCY_PURE_START');
 const end = appSource.indexOf('  // VACANCY_PURE_END', start);
@@ -122,6 +134,167 @@ assert.ok(rework[2].short.length > 0 && /карточке источника/.te
 assert.equal(rework[2].external, true);
 assert.equal(importer.formatSalary({ from: 2600, to: 3000, currency: 'BYN', type: { name: 'в месяц' } }), 'от 2600 до 3000 BYN в месяц');
 assert.equal(importer.formatSalary({ from: 1000, currency: 'BYN', type: { name: 'за смену' } }), 'от 1000 BYN за смену');
+
+// 3c. Адаптер gsz.gov.by: временная занятость учащейся молодёжи и отбор подходящих подросткам.
+const gszListHtml = `
+<div class="job-card-wrap"><div class="job-block">
+  <h4 class="job-title">
+    <a href="/registration/vacancy/u-1/" title="Официант">Официант</a>
+  </h4>
+  <span class="salary">от 1100 до 1300 руб.</span>
+  <ul><li class="org w-100"><a href="/registration/employer/1/">ОАО «Гостиница»</a></li></ul>
+  <span class="address">г. Гродно, ул. Пример, 1</span>
+</div></div>`;
+const gszListParsed = importer.parseGszList(gszListHtml);
+assert.equal(gszListParsed.length, 1);
+assert.equal(gszListParsed[0].href, '/registration/vacancy/u-1/');
+assert.equal(gszListParsed[0].title, 'Официант');
+assert.equal(gszListParsed[0].employer, 'ОАО «Гостиница»');
+assert.equal(gszListParsed[0].salary, 'от 1100 до 1300 руб.');
+assert.equal(gszListParsed[0].address, 'г. Гродно, ул. Пример, 1');
+
+function gszDetailFixture(title, employer, rows, extraHtml = '') {
+  const rowHtml = rows.map(([k, v]) => `<div class="row"><div class="col-6 col-lg-5 detail-head"><p>${k}</p></div><div class="col-6 col-lg-7 detail-body"><p>${v}</p></div></div>`).join('\n');
+  return `<html><body><h1>${title}</h1><h2><b>Сведения о нанимателе</b></h2><div class="row"><div class="col-lg-12"><p>${employer}</p></div></div>${rowHtml}${extraHtml}</body></html>`;
+}
+const gszAgeKey = 'Для учащейся молодежи в рамках временной занятости';
+const gszDetail = importer.parseGszDetail(gszDetailFixture('Официант', 'ОАО «Гостиница»', [
+  [gszAgeKey, 'с 16 до 18 лет'],
+  ['Режим рабочего времени', 'Одна смена'],
+  ['Образование', 'Общее среднее'],
+  ['Заработная плата', '1100,00– 1300,00 руб.'],
+  ['Обязанности', 'Обслуживание посетителей<br>Приём заказов'],
+  ['Требования', 'Коммуникабельность; аккуратность'],
+  ['Сфера деятельности', 'Туризм, гостиницы, рестораны'],
+  ['Адрес рабочего места', 'г. Гродно, ул. Пример, 1']
+]));
+assert.equal(gszDetail.h1, 'Официант');
+assert.equal(gszDetail.employer, 'ОАО «Гостиница»');
+assert.ok(gszDetail.rows.some(r => r[0] === gszAgeKey && r[1] === 'с 16 до 18 лет'));
+assert.match(gszDetail.rows.find(r => r[0] === 'Обязанности')[1], /Обслуживание посетителей\nПриём заказов/);
+
+const gszList = [
+  { href: '/registration/vacancy/u-1/', title: 'Официант', employer: 'Откликнуться', salary: '' },
+  { href: '/registration/vacancy/u-2/', title: 'Уборщик помещений', salary: '858,00 руб.' },
+  { href: '/registration/vacancy/u-3/', title: 'Каменщик' },
+  { href: '/registration/vacancy/u-4/', title: 'Повар' },
+  { href: '/registration/vacancy/u-5/', title: 'Продавец' },
+  { href: '/registration/vacancy/u-6/', title: 'Официант', salary: 'от 1000 до 1200 руб.' },
+  { href: '/registration/vacancy/u-7/', title: 'Бариста' },
+  { href: '/registration/vacancy/u-8/', title: 'Уборщик помещений' },
+  { href: '/registration/vacancy/u-9/', title: 'Курьер' },
+  { href: '/registration/vacancy/u-10/', title: 'Подсобный рабочий' },
+  { href: '/registration/vacancy/u-11/', title: 'Официант', salary: 'от 1100 до 1300 руб.' },
+  { href: '/registration/vacancy/u-12/', title: 'Уборщик помещений' },
+  { href: '/registration/vacancy/u-13/', title: 'Дворник' }
+];
+const gszDetails = {
+  '/registration/vacancy/u-1/': gszDetail,
+  '/registration/vacancy/u-2/': importer.parseGszDetail(gszDetailFixture('Уборщик помещений', 'Детский центр', [
+    [gszAgeKey, 'с 14 до 16 лет'],
+    ['Режим рабочего времени', 'Одна смена'],
+    ['Образование', 'Общее базовое'],
+    ['Заработная плата', '858,00 руб.'],
+    ['Сфера деятельности', 'ЖКХ, эксплуатация'],
+    ['Адрес рабочего места', 'обл. Минская, р-н Борисовский, г. Борисов, ул. Ленина, 1']
+  ])),
+  '/registration/vacancy/u-3/': importer.parseGszDetail(gszDetailFixture('Каменщик', 'Стройтрест', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Общее среднее']
+  ])),
+  '/registration/vacancy/u-4/': importer.parseGszDetail(gszDetailFixture('Повар', 'Кафе', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Профессионально-техническое']
+  ])),
+  '/registration/vacancy/u-5/': importer.parseGszDetail(gszDetailFixture('Продавец', 'Магазин', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Общее среднее'], ['Наличие опыта работы от (лет)', '1']
+  ])),
+  '/registration/vacancy/u-6/': importer.parseGszDetail(gszDetailFixture('Официант', 'Ресторан', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Общее среднее'], ['Условия', 'Сменный график 2/2']
+  ])),
+  '/registration/vacancy/u-7/': importer.parseGszDetail(gszDetailFixture('Бариста', 'Кофейня', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Две смены'], ['Образование', 'Общее базовое']
+  ])),
+  '/registration/vacancy/u-8/': importer.parseGszDetail(gszDetailFixture('Уборщик помещений', 'Школа', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена'], ['Дополнительная информация', 'Кандидат уже подобран']
+  ])),
+  '/registration/vacancy/u-9/': importer.parseGszDetail(gszDetailFixture('Курьер', 'Доставка', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Гибкий график'], ['Наличие личного автомобиля', 'Да']
+  ])),
+  '/registration/vacancy/u-10/': importer.parseGszDetail(gszDetailFixture('Подсобный рабочий', 'Больница', [
+    [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Гибкий график'], ['Сфера деятельности', 'Здравоохранение']
+  ])),
+  '/registration/vacancy/u-11/': gszDetail,
+  '/registration/vacancy/u-12/': importer.parseGszDetail(gszDetailFixture('Уборщик помещений', 'Офис', [
+    ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Общее базовое']
+  ])),
+  '/registration/vacancy/u-13/': importer.parseGszDetail(gszDetailFixture('Дворник', 'ЖЭУ', [
+    [gszAgeKey, 'с 14 до 16 лет, с 16 до 18 лет, старше 18 лет'],
+    ['Режим рабочего времени', 'Одна смена'], ['Образование', 'Общее базовое'],
+    ['Заработная плата', 'от 550 до 600 руб.'],
+    ['Сфера деятельности', 'ЖКХ, эксплуатация'],
+    ['Адрес рабочего места', 'Минский р-н, аг.Ратомка, ул. Корицкого, 136']
+  ]))
+};
+const gszReport = [];
+const gszItems = importer.fromGsz({ list: gszList, details: gszDetails }, { report: gszReport });
+assert.equal(gszItems.length, 3, 'В фид попадают только подходящие подросткам вакансии без дублей');
+const gszWaitress = gszItems.find(x => x.id === 'gsz-u-1');
+assert.ok(gszWaitress, 'Официант 16–18 лет проходит отбор');
+assert.equal(gszWaitress.title, 'Официант');
+assert.equal(gszWaitress.employer, 'ОАО «Гостиница»', 'Наниматель берётся из карточки, а не из списка');
+assert.equal(gszWaitress.city, 'Гродно');
+assert.equal(gszWaitress.category, 'Сервис');
+assert.equal(gszWaitress.pay, 'от 1100 до 1300 руб.');
+assert.equal(gszWaitress.schedule, 'Одна смена');
+assert.equal(gszWaitress.ageLabel, 'с 16 до 18 лет');
+assert.equal(gszWaitress.minAge, 16);
+assert.equal(gszWaitress.maxAge, 18);
+assert.equal(gszWaitress.teenFriendly, true);
+assert.equal(gszWaitress.tag, 'Для подростков');
+assert.equal(gszWaitress.sourceId, 'gsz');
+assert.equal(gszWaitress.sourceName, 'gsz.gov.by');
+assert.equal(gszWaitress.sourceUrl, 'https://gsz.gov.by/registration/vacancy/u-1/');
+assert.equal(gszWaitress.gszUrl, 'https://gsz.gov.by/registration/vacancy/u-1/');
+assert.equal(gszWaitress.external, true);
+assert.equal(gszWaitress.status, 'open');
+assert.ok(gszWaitress.requirements.includes('Возраст: с 16 до 18 лет'));
+assert.ok(gszWaitress.requirements.includes('Образование: Общее среднее'));
+assert.match(gszWaitress.description, /Обязанности: Обслуживание посетителей/);
+assert.match(gszWaitress.short, /Обслуживание посетителей/);
+const gszCleaner14 = gszItems.find(x => x.id === 'gsz-u-2');
+assert.equal(gszCleaner14.city, 'Борисов');
+assert.equal(gszCleaner14.ageLabel, 'с 14 до 16 лет');
+assert.equal(gszCleaner14.minAge, 14);
+assert.equal(gszCleaner14.maxAge, 16);
+assert.equal(gszCleaner14.pay, '858 руб.');
+assert.equal(gszCleaner14.category, 'Сервис');
+const gszDvornik = gszItems.find(x => x.id === 'gsz-u-13');
+assert.equal(gszDvornik.city, 'Ратомка');
+assert.equal(gszDvornik.ageLabel, 'с 14 лет', 'Если есть и 14–16, и 16–18, и 18+, минимальный возраст 14');
+assert.equal(gszDvornik.minAge, 14);
+assert.equal(gszDvornik.maxAge, undefined);
+assert.ok(!gszItems.some(x => x.id === 'gsz-u-11'), 'Одинаковые вакансии работодателя в одном городе не дублируются');
+const gszExcluded = id => gszReport.find(x => x.id === id) || { reasons: [] };
+assert.ok(gszExcluded('gsz-u-3').reasons.some(r => /тяжёлая/.test(r)), 'Каменщик не подходит подросткам');
+assert.ok(gszExcluded('gsz-u-4').reasons.includes('нужно спецобразование'));
+assert.ok(gszExcluded('gsz-u-5').reasons.includes('нужен опыт работы'));
+assert.ok(gszExcluded('gsz-u-6').reasons.includes('длинные смены'));
+assert.ok(gszExcluded('gsz-u-7').reasons.includes('сменный график'));
+assert.ok(gszExcluded('gsz-u-8').reasons.includes('кандидат уже подобран'));
+assert.ok(gszExcluded('gsz-u-9').reasons.includes('нужен личный автомобиль'));
+assert.ok(gszExcluded('gsz-u-10').reasons.length > 0, 'Неконкретный подсобный рабочий вне сельского хозяйства отсеивается');
+assert.ok(gszExcluded('gsz-u-12').reasons.includes('возраст'));
+assert.deepEqual(importer.parseGszAge('с 16 до 18 лет, старше 18 лет'), { minAge: 16, maxAge: null, ageLabel: 'с 16 лет' });
+assert.deepEqual(importer.parseGszAge('с 14 до 16 лет, с 16 до 18 лет, старше 18 лет'), { minAge: 14, maxAge: null, ageLabel: 'с 14 лет' });
+assert.deepEqual(importer.parseGszAge('с 14 до 16 лет, с 16 до 18 лет'), { minAge: 14, maxAge: 18, ageLabel: 'с 14 до 18 лет' });
+assert.deepEqual(importer.parseGszAge(''), { minAge: null, maxAge: null, ageLabel: '' });
+assert.equal(importer.formatGszPay('860,00– 1200,00 руб.'), 'от 860 до 1200 руб.');
+assert.equal(importer.formatGszPay('858,00 руб.'), '858 руб.');
+assert.equal(importer.formatGszPay(''), 'Оплата по договорённости');
+assert.equal(importer.gszCityFromAddress('г. Минск, р-н Партизанский, ул. Захарова, 42'), 'Минск');
+assert.equal(importer.gszCityFromAddress('обл. Брестская, г. Барановичи, ул. Советская, 59'), 'Барановичи');
+assert.equal(importer.gszCityFromAddress('Минский р-н, аг.Ратомка, ул. Корицкого, 136'), 'Ратомка');
+assert.equal(importer.gszCityFromAddress('р-н Лепельский, с/с Боровский, д. Боровка'), 'Лепельский район');
+assert.equal(importer.gszCityFromAddress('обл. Минская, р-н Молодечненский, гп. Радошковичи, ул. Советская, 35'), 'Радошковичи');
 
 // 4. XML/RSS фид.
 const xml = `<?xml version="1.0"?><rss><channel>
