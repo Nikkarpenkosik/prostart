@@ -66,6 +66,32 @@ assert.equal(ctx.effectiveStatus({ validUntil: '2027-01-01' }, now), 'open');
 assert.equal(ctx.isJobOpen({ status: 'archived' }, now), false);
 assert.equal(ctx.isJobOpen({ status: 'open' }, now), true);
 
+// 2b. Возрастной фильтр каталога: только предложения для подростков 14–18 лет.
+assert.equal(ctx.isTeenSuitable({}), true, 'Без возраста вакансия не отсекается');
+assert.equal(ctx.isTeenSuitable({ minAge: 14, maxAge: null }), true);
+assert.equal(ctx.isTeenSuitable({ minAge: 16, maxAge: 18 }), true);
+assert.equal(ctx.isTeenSuitable({ minAge: 18, maxAge: null }), true, '«С 18 лет» подходит 18-летним');
+assert.equal(ctx.isTeenSuitable({ minAge: 19, maxAge: null }), false, '«С 19 лет» не для подростков');
+assert.equal(ctx.isTeenSuitable({ minAge: 12, maxAge: 13 }), false, '«До 13 лет» не для 14–18');
+assert.equal(ctx.isTeenSuitable({ minAge: 18, maxAge: 16 }), false, 'Противоречивые границы отсекаются');
+assert.equal(ctx.matchesAge({ minAge: 16, maxAge: 18 }, 15), false);
+assert.equal(ctx.matchesAge({ minAge: 16, maxAge: 18 }, 16), true);
+assert.equal(ctx.matchesAge({ minAge: 16, maxAge: 18 }, 18), true);
+assert.equal(ctx.matchesAge({ minAge: 16, maxAge: 18 }, 19), false);
+assert.equal(ctx.matchesAge({ minAge: 14, maxAge: 16 }, 17), false, 'Верхняя граница maxAge учитывается');
+assert.equal(ctx.matchesAge({ minAge: 16, maxAge: null }, 18), true, '«С 16 лет» не отсекается для 18-летних');
+assert.equal(ctx.matchesAge({ minAge: 16 }, 0), true, 'Пустой возраст — без ограничения');
+assert.match(appSource, /isTeenSuitable\(j\)&&matchesAge\(j,age\)/, 'Каталог применяет фильтр 14–18 и обе границы возраста');
+
+// Снимок фида не должен содержать вакансий вне диапазона 14–18 лет.
+const feedSandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(root, 'data', 'vacancies.js'), 'utf8'), feedSandbox);
+const feedItems = (feedSandbox.window.VACANCY_FEED || {}).items || [];
+assert.ok(feedItems.length > 0, 'Снимок фида не пуст');
+for (const item of feedItems) {
+  assert.equal(ctx.isTeenSuitable(item), true, `Вакансия ${item.id} (${item.title}) должна подходить подросткам 14–18 лет`);
+}
+
 // 3. Адаптер rabota.by (формат API hh.ru).
 const rabota = importer.fromRabota({
   items: [

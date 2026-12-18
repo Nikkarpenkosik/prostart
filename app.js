@@ -17,9 +17,30 @@
     return 'open';
   }
   function isJobOpen(j, now = Date.now()) { return effectiveStatus(j, now) === 'open'; }
+  // Возраст: каталог показывает только предложения для подростков 14–18 лет.
+  // minAge/maxAge могут быть null — это открытая граница («с 16 лет»).
+  function jobAgeRange(j) {
+    const toNum = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+    const min = toNum(j.minAge), max = toNum(j.maxAge);
+    return { min: Number.isFinite(min) ? min : null, max: Number.isFinite(max) ? max : null };
+  }
+  function isTeenSuitable(j) {
+    const { min, max } = jobAgeRange(j);
+    if (min !== null && min > 18) return false;
+    if (max !== null && max < 14) return false;
+    if (min !== null && max !== null && min > max) return false;
+    return true;
+  }
+  function matchesAge(j, age) {
+    if (!age) return true;
+    const { min, max } = jobAgeRange(j);
+    if (min !== null && age < min) return false;
+    if (max !== null && age > max) return false;
+    return true;
+  }
   // VACANCY_PURE_END
   const allJobs = [...catalogJobs, ...feedJobs];
-  const jobs = allJobs.filter(j => isJobOpen(j));
+  const jobs = allJobs.filter(j => isJobOpen(j) && isTeenSuitable(j));
   const profiles = data.detachments || [];
   const detachmentJobs = window.DETACHMENT_VACANCIES || [];
   const modal = $('#modalBackdrop'), modalContent = $('#modalContent');
@@ -112,8 +133,10 @@
   }
   fillFilters();
   function filteredJobs(){
-    const q=($('#jobSearch')?.value||'').trim().toLowerCase(), c=city?.value||'', cat=category?.value||'', age=Number($('#ageFilter')?.value||0);
-    return jobs.filter(j=>(!c||j.city===c)&&(!cat||j.category===cat)&&(!q||[j.title,j.employer,j.short,j.description,j.city,j.category].join(' ').toLowerCase().includes(q))&&(!age||!j.minAge||age>=j.minAge));
+    const q=($('#jobSearch')?.value||'').trim().toLowerCase(), c=city?.value||'', cat=category?.value||'', rawAge=Number($('#ageFilter')?.value||0);
+    // Сервис — для подростков 14–18 лет: введённый возраст ограничиваем этим диапазоном.
+    const age=rawAge?Math.min(18,Math.max(14,rawAge)):0;
+    return jobs.filter(j=>isTeenSuitable(j)&&matchesAge(j,age)&&(!c||j.city===c)&&(!cat||j.category===cat)&&(!q||[j.title,j.employer,j.short,j.description,j.city,j.category].join(' ').toLowerCase().includes(q)));
   }
   function renderJobs(){
     const list=filteredJobs(), grid=$('#jobsGrid'); if(!grid)return;
@@ -302,7 +325,7 @@
         const campaigns=Array.isArray(d.volunteerCampaigns)?d.volunteerCampaigns:(seed.volunteerCampaigns||[]);
         renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(campaigns);renderDocuments(d.documents);
         newsItems=buildNewsItems(window.PROSTART_NEWS,campaigns,d.gallery);renderNewsFeed();
-        const add=(d.vacancies||[]).filter(v=>isJobOpen(v)&&!allJobs.some(x=>x.id===v.id));
+        const add=(d.vacancies||[]).filter(v=>isJobOpen(v)&&isTeenSuitable(v)&&!allJobs.some(x=>x.id===v.id));
         if(add.length){allJobs.push(...add);jobs.push(...add);fillFilters();renderJobs();}
       })
       .catch(()=>{
