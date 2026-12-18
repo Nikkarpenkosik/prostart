@@ -34,13 +34,23 @@ void main() {
       makeVacancy(id: 'c', title: 'Вожатый', city: 'Минск', category: 'Образование', minAge: 18, short: 'Летний лагерь'),
       makeVacancy(id: 'd', title: 'Просроченная', city: 'Минск', category: 'Сервис', validUntil: '2026-01-01'),
       makeVacancy(id: 'e', title: 'Закрытая', city: 'Минск', category: 'Сервис', status: 'filled'),
-      makeVacancy(id: 'f', title: 'Без возраста', city: 'Гомель', category: 'Торговля', minAge: null),
+      makeVacancy(id: 'f', title: 'Без возраста', city: 'Гомель', category: 'Торговля', minAge: null, maxAge: null),
+      makeVacancy(id: 'g', city: 'Могилев', category: 'Сервис', minAge: 16, maxAge: 18),
+      makeVacancy(id: 'h', city: 'Гомель', category: 'Торговля', minAge: 14, maxAge: 16),
+      makeVacancy(id: 'i', city: 'Гомель', category: 'Торговля', minAge: 16, maxAge: null),
+      makeVacancy(id: 'j', city: 'Брест', category: 'Сервис', minAge: 19, maxAge: null),
+      makeVacancy(id: 'k', city: 'Витебск', category: 'Торговля', minAge: 12, maxAge: 13),
+      makeVacancy(id: 'l', city: 'Гродно', category: 'Сервис', minAge: 14, maxAge: null),
     ];
 
     List<String> ids(List<Vacancy> list) => list.map((v) => v.id).toList();
 
-    test('без фильтров оставляет только открытые и не просроченные', () {
-      expect(ids(filterVacancies(all, now: now)), <String>['a', 'b', 'c', 'f']);
+    test('без фильтров оставляет только открытые и подходящие подросткам 14–18 лет', () {
+      // c («с 18 лет») подходит 18-летним; j («с 19 лет») и k («до 13 лет») отсеиваются.
+      expect(ids(filterVacancies(all, now: now)), <String>['a', 'b', 'c', 'f', 'g', 'h', 'i', 'l']);
+      expect(isTeenSuitable(all.firstWhere((v) => v.id == 'a')), isTrue);
+      expect(isTeenSuitable(all.firstWhere((v) => v.id == 'j')), isFalse);
+      expect(isTeenSuitable(all.firstWhere((v) => v.id == 'k')), isFalse);
     });
 
     test('фильтр по городу и направлению — точное совпадение', () {
@@ -52,15 +62,18 @@ void main() {
     test('поиск без учёта регистра по названию, организации, описанию и городу', () {
       expect(ids(filterVacancies(all, query: '  КУРЬЕР ', now: now)), <String>['a']);
       expect(ids(filterVacancies(all, query: 'упаковка', now: now)), <String>['b']);
-      expect(ids(filterVacancies(all, query: 'библиотека', now: now)), <String>['a', 'b', 'c', 'f']);
-      expect(ids(filterVacancies(all, query: 'Гомель', now: now)), <String>['f']);
+      expect(ids(filterVacancies(all, query: 'библиотека', now: now)), <String>['a', 'b', 'c', 'f', 'g', 'h', 'i', 'l']);
+      expect(ids(filterVacancies(all, query: 'Гомель', now: now)), <String>['f', 'h', 'i']);
       expect(filterVacancies(all, query: 'несуществующее', now: now), isEmpty);
     });
 
-    test('возраст: подходит, если age >= minAge; без minAge — подходит всем', () {
-      expect(ids(filterVacancies(all, age: 14, now: now)), <String>['a', 'f']);
-      expect(ids(filterVacancies(all, age: 16, now: now)), <String>['a', 'b', 'f']);
-      expect(ids(filterVacancies(all, age: 18, now: now)), <String>['a', 'b', 'c', 'f']);
+    test('возраст: minAge <= age <= maxAge; без границ — подходит всем; maxAge не игнорируется', () {
+      expect(ids(filterVacancies(all, age: 14, now: now)), <String>['a', 'f', 'h', 'l']);
+      expect(ids(filterVacancies(all, age: 16, now: now)), <String>['a', 'b', 'f', 'g', 'h', 'i', 'l']);
+      // h («с 14 до 16 лет») уже не подходит 17-летним, g («с 16 до 18 лет») — подходит.
+      expect(ids(filterVacancies(all, age: 17, now: now)), <String>['a', 'b', 'f', 'g', 'i', 'l']);
+      // i и l с maxAge == null («с 16 лет» / «с 14 лет») не отсекаются для 18 лет.
+      expect(ids(filterVacancies(all, age: 18, now: now)), <String>['a', 'b', 'c', 'f', 'g', 'i', 'l']);
     });
 
     test('фильтры комбинируются', () {
@@ -344,6 +357,23 @@ void main() {
       }
       expect(feed.items.map((v) => v.city).toSet().length, greaterThanOrEqualTo(10));
       expect(feed.items.map((v) => v.category).toSet().length, greaterThanOrEqualTo(5));
+
+      // В каталог попадают только вакансии, подходящие подросткам 14–18 лет.
+      for (final vacancy in feed.items) {
+        expect(isTeenSuitable(vacancy), isTrue, reason: 'Вакансия ${vacancy.id} (${vacancy.title}) не для 14–18 лет');
+      }
+      final for14 = filterVacancies(feed.items, age: 14, now: DateTime.utc(2026, 1, 1));
+      final for16 = filterVacancies(feed.items, age: 16, now: DateTime.utc(2026, 1, 1));
+      final for18 = filterVacancies(feed.items, age: 18, now: DateTime.utc(2026, 1, 1));
+      expect(for14, isNotEmpty);
+      expect(for16.length, greaterThanOrEqualTo(for14.length));
+      expect(for18.length, greaterThanOrEqualTo(for14.length));
+      for (final vacancy in for18) {
+        expect(vacancy.minAge == null || vacancy.minAge! <= 18, isTrue);
+        expect(vacancy.maxAge == null || vacancy.maxAge! >= 18, isTrue);
+      }
+      // Вакансии «с N лет» (maxAge == null) не должны отсекаться возрастным фильтром.
+      expect(for18.any((v) => v.maxAge == null), isTrue);
     });
 
     test('detachment_vacancies.json — перечень вакансий студотрядов', () {

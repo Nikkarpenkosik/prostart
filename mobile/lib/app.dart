@@ -6,6 +6,7 @@ import 'data/app_state.dart';
 import 'screens/root_shell.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/winter_backdrop.dart';
 
 /// Корневой виджет: тема (светлая/тёмная/системная), локализация и заставка до загрузки данных.
 class ProstartApp extends StatefulWidget {
@@ -44,6 +45,7 @@ class _ProstartAppState extends State<ProstartApp> {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
+            builder: (context, child) => WinterBackdrop(child: child ?? const SizedBox.shrink()),
             home: widget.state.initializing ? const SplashScreen() : const RootShell(),
           ),
         );
@@ -52,51 +54,49 @@ class _ProstartAppState extends State<ProstartApp> {
   }
 }
 
-/// Фирменная заставка на время чтения сохранённых данных.
+/// Фирменная заставка на время чтения сохранённых данных: эмблема БРСМ и название.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: brandGradient),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const AppLogo(size: 92),
-              const SizedBox(height: 20),
-              const Text(
-                'ПРОСТАРТ',
-                style: TextStyle(
-                  fontFamily: AppText.display,
-                  fontSize: 34,
-                  height: 1.05,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: Colors.white,
-                ),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: p.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: p.primary.withValues(alpha: 0.25), width: 1.5),
+                boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 30, offset: const Offset(0, 10))],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'возможности рядом',
-                style: TextStyle(
-                  fontFamily: AppText.body,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.3,
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
+              child: const AppLogo(size: 92),
+            ),
+            const SizedBox(height: 22),
+            Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  TextSpan(text: 'ПРО', style: AppText.h1(p).copyWith(fontSize: 34, letterSpacing: -0.4, color: p.ink)),
+                  TextSpan(text: 'СТАРТ', style: AppText.h1(p).copyWith(fontSize: 34, letterSpacing: -0.4, color: p.red)),
+                ],
               ),
-              const SizedBox(height: 34),
-              const SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'ВОЗМОЖНОСТИ РЯДОМ',
+              style: AppText.eyebrow(p).copyWith(fontSize: 10.5, letterSpacing: 1.5, color: p.muted),
+            ),
+            const SizedBox(height: 34),
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(strokeWidth: 2.6, color: p.primary),
+            ),
+          ],
         ),
       ),
     );

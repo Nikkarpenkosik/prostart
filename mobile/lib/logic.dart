@@ -17,8 +17,32 @@ List<Vacancy> mergeVacancies(List<Vacancy> feed, List<Vacancy> approved) {
   return result;
 }
 
-/// Фильтр каталога — повторяет поведение сайта:
-/// город, направление, поиск по тексту и возраст (подходит, если age >= minAge).
+/// Подходит ли вакансия подросткам 14–18 лет в принципе.
+/// Отсекаем только явно неподходящие: «с 18+» (minAge > 18), «до 14» (maxAge < 14)
+/// и противоречивые границы. Неизвестный возраст (`null`) не отсекаем.
+bool isTeenSuitable(Vacancy vacancy) {
+  final min = vacancy.minAge;
+  final max = vacancy.maxAge;
+  if (min != null && min > 18) return false;
+  if (max != null && max < 14) return false;
+  if (min != null && max != null && min > max) return false;
+  return true;
+}
+
+/// Подходит ли вакансия конкретному возрасту (14–18):
+/// `minAge <= age <= maxAge`; отсутствующая граница считается открытой.
+bool matchesAge(Vacancy vacancy, int age) {
+  if (!isTeenSuitable(vacancy)) return false;
+  final min = vacancy.minAge;
+  final max = vacancy.maxAge;
+  if (min != null && age < min) return false;
+  if (max != null && age > max) return false;
+  return true;
+}
+
+/// Фильтр каталога — повторяет поведение сайта, но показывает только вакансии для 14–18 лет:
+/// город, направление, поиск по тексту и возраст (подходит, если minAge <= age <= maxAge;
+/// без выбранного возраста — все предложения, подходящие подросткам).
 List<Vacancy> filterVacancies(
   List<Vacancy> all, {
   String query = '',
@@ -30,9 +54,10 @@ List<Vacancy> filterVacancies(
   final q = query.trim().toLowerCase();
   return all.where((vacancy) {
     if (effectiveStatus(vacancy, now: now) != 'open') return false;
+    if (!isTeenSuitable(vacancy)) return false;
     if (city.isNotEmpty && vacancy.city != city) return false;
     if (category.isNotEmpty && vacancy.category != category) return false;
-    if (age != null && vacancy.minAge != null && age < vacancy.minAge!) return false;
+    if (age != null && !matchesAge(vacancy, age)) return false;
     if (q.isNotEmpty) {
       final haystack = [
         vacancy.title,

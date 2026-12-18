@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// Крупная фирменная шапка внутреннего экрана (аналог .subpage-hero на сайте).
+/// Акцентная тема шапки внутреннего раздела (как `.subpage-hero` на сайте).
+enum SubpageTone { green, gold, red }
+
+/// Светлая шапка внутреннего экрана в стиле сайта: левая цветная линия,
+/// мягкий градиент, декоративные кольца справа, заголовок с красным акцентом.
 class SubpageHero extends StatelessWidget {
   const SubpageHero({
     super.key,
@@ -11,95 +15,132 @@ class SubpageHero extends StatelessWidget {
     required this.title,
     this.titleAccent,
     required this.text,
-    this.gradient = brandGradient,
     this.icon,
     this.trailing,
+    this.tone = SubpageTone.green,
   });
 
   final String eyebrow;
   final String title;
   final String? titleAccent;
   final String text;
-  final Gradient gradient;
   final IconData? icon;
   final Widget? trailing;
+  final SubpageTone tone;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final accent = switch (tone) {
+      SubpageTone.green => p.brightness == Brightness.light ? p.primary : p.accent,
+      SubpageTone.gold => p.goldText,
+      SubpageTone.red => p.red,
+    };
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: const Color(0xFF0E3B20).withValues(alpha: 0.22), blurRadius: 26, offset: const Offset(0, 12)),
-        ],
+        borderRadius: const BorderRadius.horizontal(right: Radius.circular(22)),
+        border: Border.all(color: p.line),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: <Color>[p.surfaceSoft, p.surface, p.surface],
+          stops: const <double>[0, 0.68, 1],
+        ),
+        boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 36, offset: const Offset(0, 14))],
       ),
       child: Stack(
-        clipBehavior: Clip.none,
         children: <Widget>[
           Positioned(
-            right: -34,
-            top: -38,
-            child: Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 22),
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 5,
+            child: ColoredBox(color: accent),
+          ),
+          Positioned(
+            right: -54,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: CustomPaint(
+                size: const Size(210, 250),
+                painter: _HeroRingsPainter(accent: accent, red: p.red, gold: p.gold),
               ),
             ),
           ),
           if (icon != null)
             Positioned(
               right: 4,
+              top: 0,
               bottom: 0,
-              child: Icon(icon, size: 92, color: Colors.white.withValues(alpha: 0.12)),
+              child: Center(child: Icon(icon, size: 48, color: accent.withValues(alpha: 0.32))),
             ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Eyebrow(eyebrow, onDark: true),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          title,
-                          style: AppText.h1(p).copyWith(color: Colors.white),
-                        ),
-                        if (titleAccent != null)
-                          Text(
-                            titleAccent!,
-                            style: AppText.h1(p).copyWith(color: const Color(0xFFFFD9A0)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (trailing != null) ...<Widget>[
-                    const SizedBox(width: 10),
-                    trailing!,
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Text(
-                  text,
-                  style: AppText.bodyText(p).copyWith(color: Colors.white.withValues(alpha: 0.86), fontSize: 14, height: 1.5),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 26, 22, 26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Eyebrow(eyebrow, color: accent),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: AppText.h1(p).copyWith(fontSize: 35, height: 1.02, letterSpacing: -1.3),
                 ),
-              ),
-            ],
+                if (titleAccent != null)
+                  Text(
+                    titleAccent!,
+                    style: AppText.h1(p).copyWith(fontSize: 35, height: 1.05, letterSpacing: -1.3, color: p.red),
+                  ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Text(
+                    text,
+                    style: AppText.bodyText(p).copyWith(fontSize: 14.5, height: 1.65, color: p.inkSoft),
+                  ),
+                ),
+                if (trailing != null) ...<Widget>[
+                  const SizedBox(height: 14),
+                  trailing!,
+                ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+class _HeroRingsPainter extends CustomPainter {
+  const _HeroRingsPainter({required this.accent, required this.red, required this.gold});
+
+  final Color accent;
+  final Color red;
+  final Color gold;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.68, size.height / 2);
+    void ring(double radius, Color color, double opacity, double stroke) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..color = color.withValues(alpha: opacity),
+      );
+    }
+
+    ring(66, accent, 0.22, 1.4);
+    ring(94, red, 0.32, 1.4);
+    ring(146, gold, 0.4, 1.4);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroRingsPainter oldDelegate) =>
+      oldDelegate.accent != accent || oldDelegate.red != red || oldDelegate.gold != gold;
 }

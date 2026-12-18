@@ -41,6 +41,12 @@ for (const font of ['manrope_latin_400.ttf', 'manrope_cyrillic_400.ttf', 'onest_
 }
 assert.ok(exists('mobile/assets/icon/app_icon.png'), 'Нет исходной иконки приложения');
 assert.ok(exists('mobile/assets/images/brand_mark.png'), 'Нет логотипа для интерфейса');
+for (const image of ['brsm_logo.png', 'belarus_flag.webp', 'belarus_ornament.png', 'winter_forest.png']) {
+  assert.ok(exists(`mobile/assets/images/${image}`), `Нет ассета оформления mobile/assets/images/${image}`);
+}
+assert.ok(read('mobile/lib/widgets/winter_backdrop.dart').includes('winter_forest.png'), 'Зимний фон использует winter_forest.png');
+assert.ok(read('mobile/lib/logic.dart').includes('maxAge'), 'Фильтр вакансий учитывает maxAge (границу «до N лет»)');
+assert.ok(read('mobile/lib/logic.dart').includes('isTeenSuitable'), 'Фильтр вакансий отсекает предложения не для 14–18 лет');
 
 // --- офлайн-данные совпадают с данными сайта ---
 const feed = windowValue('data/vacancies.js', 'VACANCY_FEED');

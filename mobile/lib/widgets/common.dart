@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
 import '../data/app_state.dart';
+import '../screens/my_applications_screen.dart';
 import '../theme.dart';
 
 /// Доступ к состоянию приложения из любого виджета.
@@ -31,7 +32,7 @@ void showAppSnack(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-/// Логотип-иконка ПРОСТАРТ из assets (тот же знак, что на сайте и в лаунчере).
+/// Эмблема БРСМ из `assets/images/brsm_logo.png` — та же, что в шапке сайта.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 38});
 
@@ -39,28 +40,18 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      'assets/images/brsm_logo.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.27),
-        boxShadow: <BoxShadow>[BoxShadow(color: const Color(0xFF0E3B20).withValues(alpha: 0.22), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.27),
-        child: Image.asset(
-          'assets/images/brand_mark.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
-          semanticLabel: 'Логотип ПРОСТАРТ',
-        ),
-      ),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'Эмблема БРСМ и ПРОСТАРТ',
     );
   }
 }
 
+/// Фирменный блок «ПРОСТАРТ»: эмблема, название (ПРО — тёмным, СТАРТ — красным) и подпись.
 class BrandRow extends StatelessWidget {
   const BrandRow({super.key, this.logoSize = 38, this.showTagline = true, this.onTap});
 
@@ -71,30 +62,41 @@ class BrandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final titleStyle = TextStyle(
+      fontFamily: AppText.display,
+      fontSize: logoSize * 0.5,
+      height: 1.08,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.3,
+    );
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         AppLogo(size: logoSize),
-        SizedBox(width: logoSize * 0.3),
+        SizedBox(width: logoSize * 0.2),
         Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              'ПРОСТАРТ',
-              style: TextStyle(
-                fontFamily: AppText.display,
-                fontSize: logoSize * 0.52,
-                height: 1.05,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: p.ink,
+            Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  TextSpan(text: 'ПРО', style: titleStyle.copyWith(color: p.ink)),
+                  TextSpan(text: 'СТАРТ', style: titleStyle.copyWith(color: p.red)),
+                ],
               ),
             ),
             if (showTagline)
               Text(
-                'возможности рядом',
-                style: AppText.small(p).copyWith(fontSize: logoSize * 0.28, height: 1.25, fontWeight: FontWeight.w600),
+                'ВОЗМОЖНОСТИ РЯДОМ',
+                style: TextStyle(
+                  fontFamily: AppText.body,
+                  fontSize: (logoSize * 0.26).clamp(8.5, 11.0),
+                  height: 1.3,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                  color: p.muted,
+                ),
               ),
           ],
         ),
@@ -105,6 +107,71 @@ class BrandRow extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: row),
+    );
+  }
+}
+
+/// Белая шапка вкладок, как `.site-header` на сайте: эмблема, название, тема и «Мои отклики».
+class AppTopBar extends StatelessWidget {
+  const AppTopBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = context.palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final count = state.applicationsCount;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface.withValues(alpha: isDark ? 0.95 : 0.94),
+        border: Border(bottom: BorderSide(color: p.line)),
+        boxShadow: <BoxShadow>[BoxShadow(color: const Color(0xFF1E5538).withValues(alpha: isDark ? 0.0 : 0.07), blurRadius: 24, offset: const Offset(0, 5))],
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: BrandRow(logoSize: 35, showTagline: false, onTap: () => state.setTabIndex(0)),
+            ),
+          ),
+          IconButton(
+            tooltip: isDark ? 'Включить светлую тему' : 'Включить тёмную тему',
+            onPressed: () => state.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
+            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: p.ink),
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              IconButton(
+                tooltip: 'Мои отклики',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyApplicationsScreen())),
+                icon: Icon(Icons.north_east_rounded, color: p.ink),
+              ),
+              if (count > 0)
+                Positioned(
+                  right: 0,
+                  top: 2,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: p.greenSoft,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.surface, width: 1.5),
+                    ),
+                    child: Text(
+                      count > 99 ? '99+' : '$count',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: AppText.body, fontSize: 10, height: 1.3, fontWeight: FontWeight.w800, color: p.brightness == Brightness.light ? p.primary : p.accent),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -228,7 +295,7 @@ class SurfaceCard extends StatelessWidget {
     this.radius = 20,
     this.borderColor,
     this.onTap,
-    this.shadow = true,
+    this.shadow = false,
     this.border = true,
   });
 
@@ -254,7 +321,7 @@ class SurfaceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: border ? Border.fromBorderSide(BorderSide(color: borderColor ?? p.line)) : null,
         boxShadow: shadow
-            ? <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 22, offset: const Offset(0, 8))]
+            ? <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 26, offset: const Offset(0, 10))]
             : null,
       ),
       child: Material(
@@ -533,16 +600,17 @@ Future<void> showImageLightbox(BuildContext context, {required String url, Strin
 
 /// Небольшая стрелка-ссылка «Текст ↗» внутри карточек.
 class InlineLink extends StatelessWidget {
-  const InlineLink({super.key, required this.label, required this.onTap, this.external = true});
+  const InlineLink({super.key, required this.label, required this.onTap, this.external = true, this.color});
 
   final String label;
   final VoidCallback onTap;
   final bool external;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = p.brightness == Brightness.light ? p.primary : p.accent;
+    final fg = color ?? (p.brightness == Brightness.light ? p.primary : p.accent);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),

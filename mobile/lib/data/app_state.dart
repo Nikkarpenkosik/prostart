@@ -78,8 +78,10 @@ class AppState extends ChangeNotifier {
 
   bool get filtersActive => _query.trim().isNotEmpty || _age != null || _city.isNotEmpty || _category.isNotEmpty;
 
-  List<Vacancy> get openVacancies =>
-      _vacancies.where((vacancy) => effectiveStatus(vacancy) == 'open').toList(growable: false);
+  /// Открытые вакансии, подходящие подросткам 14–18 лет (без «18+» и «до 14»).
+  List<Vacancy> get openVacancies => _vacancies
+      .where((vacancy) => effectiveStatus(vacancy) == 'open' && isTeenSuitable(vacancy))
+      .toList(growable: false);
 
   List<Vacancy> get filteredVacancies => filterVacancies(
         _vacancies,
@@ -256,7 +258,7 @@ class AppState extends ChangeNotifier {
         ok = true;
         await _prefs?.setString(_cachePublicKey, jsonEncode(raw));
       } catch (error) {
-        firstError ??= error.toString();
+        firstError ??= _syncMessage(error);
       }
       try {
         final raw = await api.fetchVacancyFeed();
@@ -268,7 +270,7 @@ class AppState extends ChangeNotifier {
           await _prefs?.setString(_cacheFeedKey, jsonEncode(raw));
         }
       } catch (error) {
-        firstError ??= error.toString();
+        firstError ??= _syncMessage(error);
       }
       _applyContent();
       if (ok) {
@@ -283,6 +285,13 @@ class AppState extends ChangeNotifier {
       _refreshing = false;
       notifyListeners();
     }
+  }
+
+  /// Понятный пользователю текст ошибки связи без служебных префиксов исключений.
+  String _syncMessage(Object error) {
+    if (error is ApiException) return error.message;
+    if (error is TimeoutException) return 'Сайт не отвечает. Проверь интернет и попробуй ещё раз.';
+    return 'Не удалось связаться с сайтом. Проверь интернет и попробуй ещё раз.';
   }
 
   // ---------------------------------------------------------------- filters

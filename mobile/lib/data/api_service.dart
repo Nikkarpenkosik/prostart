@@ -86,10 +86,19 @@ class HttpProstartApi implements ProstartApi {
   Future<ApiException> _networkError(Object error) async {
     if (error is ApiException) return error;
     if (error is TimeoutException) return const ApiException('Сайт не отвечает. Проверь интернет и попробуй ещё раз.');
-    if (error is SocketException || error is http.ClientException) {
-      return const ApiException('Нет связи с сайтом. Проверь интернет и попробуй ещё раз.');
+    if (error is HandshakeException || error is TlsException) {
+      return const ApiException('Не удалось установить защищённое соединение с сайтом. Проверь дату и время на устройстве и попробуй ещё раз.');
     }
-    return const ApiException('Не удалось получить данные. Попробуй позже.');
+    if (error is SocketException) {
+      return const ApiException('Нет подключения к интернету. Проверь сеть и попробуй ещё раз.');
+    }
+    if (error is http.ClientException) {
+      return const ApiException('Соединение с сайтом прервалось. Проверь интернет и попробуй ещё раз.');
+    }
+    if (error is HttpException) {
+      return const ApiException('Не удалось связаться с сайтом. Попробуй ещё раз.');
+    }
+    return const ApiException('Не удалось получить данные с сайта. Попробуй позже.');
   }
 
   @override

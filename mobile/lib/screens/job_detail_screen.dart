@@ -385,4 +385,4 @@ class _ActionBar extends StatelessWidget {
 }
 
 /// Маленькая подсказка для кнопки «Открыть» в теме (не используется в разметке напрямую).
-const Color kJobActionAccent = Color(0xFF176A3A);
+const Color kJobActionAccent = Color(0xFF286E44);

@@ -54,35 +54,36 @@ class RightsScreen extends StatelessWidget {
           const SizedBox(height: 12),
           // Финансовый плюс: 13% подоходного налога остаются у участника.
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[Color(0xFF2B342C), Color(0xFF1D241E)],
+                colors: <Color>[Color(0xFF1E4D3D), Color(0xFF15392F)],
               ),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 20, offset: const Offset(0, 10))],
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: <BoxShadow>[BoxShadow(color: p.primary.withValues(alpha: 0.18), blurRadius: 28, offset: const Offset(0, 12))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Eyebrow('Твой финансовый плюс', onDark: true, color: Color(0xFFE0BE66)),
-                const SizedBox(height: 8),
-                Text(
+                const Eyebrow('Твой финансовый плюс', onDark: true, color: Color(0xFFD5E8D9)),
+                const SizedBox(height: 10),
+                const Text(
                   '13%',
-                  style: TextStyle(fontFamily: AppText.display, fontSize: 46, height: 1.0, fontWeight: FontWeight.w800, color: p.brightness == Brightness.light ? const Color(0xFFE0BE66) : p.accent),
+                  style: TextStyle(fontFamily: AppText.display, fontSize: 52, height: 1.0, fontWeight: FontWeight.w800, letterSpacing: -2.4, color: Colors.white),
                 ),
-                const SizedBox(height: 4),
-                const Text('Остаётся у тебя', style: TextStyle(fontFamily: AppText.display, fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
                 const SizedBox(height: 6),
+                const Text('Остаётся у тебя', style: TextStyle(fontFamily: AppText.display, fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 8),
                 const Text(
                   'Доходы участников студотрядов освобождаются от подоходного налога — подп. 1.51 п. 1 ст. 208 НК РБ.',
-                  style: TextStyle(fontFamily: AppText.body, fontSize: 13.5, height: 1.5, fontWeight: FontWeight.w500, color: Color(0xFFC7CDC3)),
+                  style: TextStyle(fontFamily: AppText.body, fontSize: 12.5, height: 1.6, fontWeight: FontWeight.w500, color: Color(0xFFE1EEE5)),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 InlineLink(
                   label: 'Налоговый кодекс',
+                  color: Colors.white,
                   onTap: () => openHttp(
                     context,
                     'https://avcd.by/book/statja-208-dohody-osvobozhdaemye-ot-podohodnogo-naloga-s-fizicheskih-lic/',

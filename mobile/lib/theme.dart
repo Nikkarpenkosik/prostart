@@ -50,46 +50,48 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color shadow;
   final Brightness brightness;
 
+  /// Светлая палитра — значения CSS-переменных сайта (winter.css + styles.css).
   static const AppPalette light = AppPalette(
-    bg: Color(0xFFF7F7F2),
-    surface: Color(0xFFFFFFFF),
-    surfaceSoft: Color(0xFFF0F2EB),
-    tint: Color(0xFFF6F1E4),
+    bg: Color(0xFFDDEDF0),
+    surface: Color(0xFFFFFFFE),
+    surfaceSoft: Color(0xFFF1F6F2),
+    tint: Color(0xFFFBF4DC),
     ink: Color(0xFF181A18),
     inkSoft: Color(0xFF434842),
-    muted: Color(0xFF6B726B),
-    line: Color(0xFFE4E6DF),
-    primary: Color(0xFF1C7842),
-    primaryDark: Color(0xFF176A3A),
+    muted: Color(0xFF4E5D53),
+    line: Color(0xFFC2CEC5),
+    primary: Color(0xFF286E44),
+    primaryDark: Color(0xFF1E5538),
     onPrimary: Color(0xFFFFFFFF),
-    accent: Color(0xFF088B44),
-    gold: Color(0xFFC39A36),
-    goldText: Color(0xFF806017),
-    red: Color(0xFFC62B32),
-    redSoft: Color(0xFFFBEBEC),
-    greenSoft: Color(0xFFE7F3EB),
-    goldSoft: Color(0xFFFBF3DF),
-    blue: Color(0xFF2F6FB3),
-    shadow: Color(0x14162019),
+    accent: Color(0xFF286E44),
+    gold: Color(0xFFF5C036),
+    goldText: Color(0xFF745514),
+    red: Color(0xFFC10328),
+    redSoft: Color(0xFFFBECEF),
+    greenSoft: Color(0xFFE8F1EB),
+    goldSoft: Color(0xFFFBF4DC),
+    blue: Color(0xFF3F6380),
+    shadow: Color(0x1C1E5538),
     brightness: Brightness.light,
   );
 
+  /// Тёмная палитра — значения `:root[data-theme="dark"]` из winter.css.
   static const AppPalette dark = AppPalette(
-    bg: Color(0xFF151A16),
-    surface: Color(0xFF1D241E),
-    surfaceSoft: Color(0xFF242D25),
-    tint: Color(0xFF302C20),
+    bg: Color(0xFF15251C),
+    surface: Color(0xFF1D281F),
+    surfaceSoft: Color(0xFF26352A),
+    tint: Color(0xFF39331F),
     ink: Color(0xFFF1F2ED),
     inkSoft: Color(0xFFC7CDC3),
-    muted: Color(0xFFA0A99F),
-    line: Color(0xFF343B35),
-    primary: Color(0xFF237746),
-    primaryDark: Color(0xFF1F7042),
+    muted: Color(0xFFB7C4BA),
+    line: Color(0xFF46534A),
+    primary: Color(0xFF286E44),
+    primaryDark: Color(0xFF1E5538),
     onPrimary: Color(0xFFFFFFFF),
     accent: Color(0xFF79C98E),
-    gold: Color(0xFFE0BE66),
-    goldText: Color(0xFFE0BE66),
-    red: Color(0xFFE9757A),
+    gold: Color(0xFFF5C036),
+    goldText: Color(0xFFF5C036),
+    red: Color(0xFFEF8C9C),
     redSoft: Color(0xFF3A2426),
     greenSoft: Color(0xFF1F3327),
     goldSoft: Color(0xFF332D1E),
@@ -256,7 +258,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: p.brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: p.bg,
+      // Фон рисует WinterBackdrop (лес и снег из winter.css) под навигатором приложения.
+      scaffoldBackgroundColor: Colors.transparent,
       fontFamily: AppText.body,
       splashFactory: InkRipple.splashFactory,
       visualDensity: VisualDensity.standard,
@@ -449,11 +452,11 @@ class AppTheme {
   }
 }
 
-/// Градиент фирменного зелёного (как в иконке и главных кнопках сайта).
+/// Фирменный зелёный — как у кнопок и акцентов сайта.
 const LinearGradient brandGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: <Color>[Color(0xFF0E9A4D), Color(0xFF1C7842), Color(0xFF125C33)],
+  colors: <Color>[Color(0xFF286E44), Color(0xFF1E5538)],
 );
 
 const LinearGradient goldGradient = LinearGradient(

@@ -57,7 +57,7 @@ class DocumentsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Eyebrow('Ссылки на законодательство', color: Color(0xFF806017)),
+                Eyebrow('Ссылки на законодательство', color: p.goldText),
                 const SizedBox(height: 8),
                 Text('Законы и кодексы', style: AppText.h3(p).copyWith(fontSize: 18)),
                 const SizedBox(height: 12),
@@ -70,16 +70,16 @@ class DocumentsScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Icon(Icons.gavel_rounded, size: 16, color: Color(0xFF806017)),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(Icons.gavel_rounded, size: 16, color: p.goldText),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               '${law.$1} ↗',
                               style: AppText.label(p).copyWith(
-                                    color: p.brightness == Brightness.light ? const Color(0xFF806017) : p.gold,
+                                    color: p.goldText,
                                     height: 1.4,
                                     decoration: TextDecoration.underline,
                                     decorationColor: p.gold.withValues(alpha: 0.5),
