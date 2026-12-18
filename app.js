@@ -298,8 +298,10 @@
     fetch('api/public',{headers:{Accept:'application/json'}})
       .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw new Error('no api');return r.json();})
       .then(d=>{
-        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(d.volunteerCampaigns);renderDocuments(d.documents);
-        newsItems=buildNewsItems(window.PROSTART_NEWS,d.volunteerCampaigns,d.gallery);renderNewsFeed();
+        // Демо-бэкенд статической версии может не прислать наборы волонтёров — берём их из seed-контента.
+        const campaigns=Array.isArray(d.volunteerCampaigns)?d.volunteerCampaigns:(seed.volunteerCampaigns||[]);
+        renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(campaigns);renderDocuments(d.documents);
+        newsItems=buildNewsItems(window.PROSTART_NEWS,campaigns,d.gallery);renderNewsFeed();
         const add=(d.vacancies||[]).filter(v=>isJobOpen(v)&&!allJobs.some(x=>x.id===v.id));
         if(add.length){allJobs.push(...add);jobs.push(...add);fillFilters();renderJobs();}
       })
@@ -320,17 +322,31 @@
     $('#lightboxClose')?.focus();
   }
   function closeLightbox(){if(!lightbox)return;lightbox.hidden=true;document.body.classList.remove('modal-open');$('#lightboxImage').src='';}
+  let lightboxTouchUntil=0;
   $('#lightboxClose')?.addEventListener('click',closeLightbox);
-  lightbox?.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox();});
+  lightbox?.addEventListener('click',e=>{if(e.target===lightbox&&Date.now()>=lightboxTouchUntil)closeLightbox();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lightbox&&!lightbox.hidden)closeLightbox();});
-  document.addEventListener('click',e=>{
-    const trigger=e.target.closest('.activity-photo img, .vol-photos img, .campaign-poster img, .campaign-poster button');
+  function lightboxFrom(target){
+    const trigger=target?.closest?.('.activity-photo img, .vol-photos img, .campaign-poster img, .campaign-poster button');
     const img=trigger?.tagName==='IMG'?trigger:trigger?.querySelector('img');
     if(!img)return;
     const card=img.closest('.activity-card');
     const caption=card?`${card.querySelector('h3')?.textContent||''} — ${card.querySelector('.activity-card-copy p')?.textContent||''}`:img.alt;
     openLightbox(img.currentSrc||img.src,img.alt,caption);
-  });
+  }
+  document.addEventListener('click',e=>lightboxFrom(e.target));
+  // Касание по фото: iOS/WebKit не всегда шлёт click по <img>, поэтому открываем по touchend без прокрутки.
+  let lightboxTouch=null;
+  document.addEventListener('touchstart',e=>{const t=e.touches[0];lightboxTouch=t?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+  document.addEventListener('touchend',e=>{
+    const start=lightboxTouch,t=e.changedTouches[0];lightboxTouch=null;
+    if(!start||!t||Math.hypot(t.clientX-start.x,t.clientY-start.y)>12)return;
+    if(lightbox&&!lightbox.hidden)return;
+    // Синтетический click после touchend может прийти уже по открытому оверлею и сразу закрыть его.
+    const target=e.target;
+    const trigger=target?.closest?.('.activity-photo img, .vol-photos img, .campaign-poster img, .campaign-poster button');
+    if(trigger||target?.tagName==='IMG'){lightboxTouchUntil=Date.now()+600;lightboxFrom(target);}
+  },{passive:true});
 
   // Rights accordion.
   const rights=$('#rightsList');if(rights&&data.rightsTopics){rights.innerHTML=data.rightsTopics.map((r,i)=>`<details class="rights-topic"><summary><span>${String(i+1).padStart(2,'0')}</span><b>${esc(r.title)}</b></summary><p>${esc(r.text)}</p></details>`).join('');}

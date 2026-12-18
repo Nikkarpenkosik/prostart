@@ -19,6 +19,26 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.match(html, /<script[^>]+src="data\/vacancies\.js"/, 'index.html подключает снимок фида вакансий');
 assert.match(html, /id="emptyStateTitle"/, 'Пустое состояние каталога объясняет, откуда берутся вакансии');
 
+// 1c. Манифест и превью для закладок/соцсетей: иконки 192/512, OG-картинка и мета-теги.
+const manifestPath = path.join(root, 'site.webmanifest');
+assert.ok(fs.existsSync(manifestPath), 'site.webmanifest существует');
+const webManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+assert.equal(webManifest.short_name, 'ПРОСТАРТ', 'Короткое имя в манифесте');
+assert.ok(webManifest.start_url && webManifest.display === 'standalone', 'Манифест задаёт start_url и standalone-режим');
+for (const size of ['192x192', '512x512']) {
+  const icon = webManifest.icons.find((i) => i.sizes === size);
+  assert.ok(icon, `В манифесте есть иконка ${size}`);
+  const iconFile = path.join(root, icon.src);
+  assert.ok(fs.existsSync(iconFile) && fs.statSync(iconFile).size > 500, `${icon.src} существует и не пуст`);
+}
+assert.match(html, /rel="manifest"/, 'index.html подключает манифест');
+assert.match(html, /content="https:\/\/prostart-brsm\.xyz\/assets\/og-image\.png" property="og:image"/, 'og:image указывает на абсолютный URL');
+assert.match(html, /content="summary_large_image" name="twitter:card"/, 'twitter:card для превью ссылки');
+assert.equal((html.match(/name="theme-color"/g) || []).length, 1, 'theme-color задан один раз');
+assert.ok(fs.existsSync(path.join(root, 'assets', 'og-image.png')) && fs.statSync(path.join(root, 'assets', 'og-image.png')).size > 5000, 'assets/og-image.png существует');
+assert.match(appSource, /touchend/, 'Лайтбокс обрабатывает касание (touchend) для iOS/WebKit');
+assert.match(appSource, /Array\.isArray\(d\.volunteerCampaigns\)\s*\?\s*d\.volunteerCampaigns\s*:\s*\(seed\.volunteerCampaigns\s*\|\|\s*\[\]\)/, 'Наборы волонтёров берутся из seed, если демо-бэкенд их не прислал');
+
 // 1b. Иконка сайта (favicon) подключена и на сайте, и в админке; файлы существуют.
 for (const [pageFile, prefix] of [['index.html', 'assets/'], ['admin/index.html', '../assets/']]) {
   const pageHtml = fs.readFileSync(path.join(root, pageFile), 'utf8');

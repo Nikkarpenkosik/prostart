@@ -2,6 +2,9 @@
 # Требуется mod_rewrite и AllowOverride All (или хотя бы FileInfo + Options + AuthConfig) — обычная настройка shared-хостинга.
 Options -Indexes
 DirectoryIndex index.html index.php
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+</IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On

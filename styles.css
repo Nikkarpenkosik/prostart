@@ -1231,3 +1231,7 @@ html[data-a11y="1"] img { image-rendering: auto; }
   .campaign-card { padding: 16px; }
   .campaign-actions .button { width: 100%; }
 }
+
+/* V24: фото в галерее, у волонтёров и плакаты наборов кликабельны на касание (iOS/Android). */
+.activity-photo img, .vol-photos img { cursor: pointer; -webkit-user-drag: none; touch-action: manipulation; }
+.campaign-poster img, .campaign-poster button { -webkit-user-drag: none; touch-action: manipulation; }
