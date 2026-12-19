@@ -5,10 +5,11 @@
 Что работает на PHP:
 
 - публичный API `GET /api/public`;
-- приём заявок `POST /api/submissions` (те же проверки, ловушка для ботов, лимит 5 заявок в час с IP);
+- приём заявок `POST /api/submissions` (те же проверки, ловушка для ботов, лимит 5 заявок в час с IP; в ответе — `replyLink` вида `https://t.me/<бот>?start=r_<токен>`);
+- отклики подростков на вакансии организаций `POST /api/responses` (валидация имени, `@username`, сообщения и согласия; только на одобренные заявки; лимит 3 отклика в час с IP; запись в `db.responses` и отправка в Telegram-чат организации или уведомление модератору со ссылкой для подключения);
 - ИИ-помощник `POST /api/ai/explain` (DeepSeek через curl, кэш ответов в `db.json`, лимит 15 вопросов в час с IP и суточный `AI_DAILY_LIMIT`);
 - вся админка: вход/выход, сессии, CSRF, смена пароля, `GET /api/admin/state`, загрузка фото и PDF, документы, пояснения ИИ, галерея, волонтёрские отряды, наборы волонтёров, модерация заявок, удаление неиспользуемых файлов;
-- Telegram-бот: уведомления модератору и рассылка подписчикам, команды `/start`, `/help`, `/stop`, `/pending`, `/latest` — через **webhook** (рекомендуется для хостинга) или **long polling** (локально/на VPS).
+- Telegram-бот: уведомления модератору и рассылка подписчикам, команды `/start`, `/start r_<токен>` (подключение чата организации к заявке), `/responses` (последние отклики по заявкам чата), `/help`, `/stop`, `/pending`, `/latest` — через **webhook** (рекомендуется для хостинга) или **long polling** (локально/на VPS).
 
 ## Требования к хостингу
 
@@ -39,7 +40,7 @@ location ~ /\.(?!well-known) { deny all; }
 | `api/lib/bootstrap.php` | Загрузка `.env`, константы, `HttpError`, `clean()`, `clean_url()`, `send()`, чтение JSON-тела. |
 | `api/lib/store.php` | JSON-хранилище с файловыми блокировками (`flock` + атомарная замена файла), сессии в `server-data/sessions/`, лимиты в `rate.json`. |
 | `api/lib/auth.php` | Пароли (`password_hash`/`password_verify`), проверка сложности, создание первого администратора. |
-| `api/lib/validate.php` | Валидация заявок и сущностей админки, загрузка изображений/PDF по сигнатуре файла, `public_payload()`. |
+| `api/lib/validate.php` | Валидация заявок и откликов, сущностей админки, загрузка изображений/PDF по сигнатуре файла, `public_payload()`. |
 | `api/lib/ai.php` | Запрос к DeepSeek через curl, очистка ответа, кэш, суточный лимит. |
 | `api/lib/tg.php` | Telegram Bot API: `sendMessage`, рассылка, команды бота, секрет webhook. |
 | `api/lib/routes.php` | Все маршруты `/api/...` (порт `handleApi` из `server.js`). |
@@ -87,6 +88,7 @@ php -S 127.0.0.1:3000 router.php      # или: npm run serve:php
 | `SITE_URL` | Публичный адрес сайта без слэша на конце. Используется в ссылках Telegram-сообщений и для webhook. |
 | `TG_TOKEN` | Токен бота от @BotFather. Пусто — бот выключен. |
 | `TG_MODERATOR_USERNAME` | Username модератора (без `@`) — ему приходят заявки и команды `/pending`. |
+| `TG_BOT_USERNAME` | Имя бота без `@` для ссылок «подключить отклики» (по умолчанию `prostartbrsmbot`). |
 | `TG_WEBHOOK_SECRET` | Необязательный секрет webhook (заголовок `X-Telegram-Bot-Api-Secret-Token`). Если пуст, выводится из `TG_TOKEN`. |
 | `DEEPSEEK_API_KEY` | Ключ DeepSeek. Пусто — ИИ выключен, работают только сохранённые пояснения. |
 | `DEEPSEEK_BASE_URL` | Базовый адрес API, по умолчанию `https://api.deepseek.com` (PHP сам добавит `/chat/completions`). |
@@ -137,5 +139,5 @@ php -S 127.0.0.1:3000 router.php      # или: npm run serve:php
 ## Проверка
 
 - Синтаксис всех файлов: `php -l api/index.php` и т. д. (или `Get-ChildItem -Recurse -Filter *.php | % { php -l $_.FullName }`).
-- Автотест: `tests/php-backend.test.js` поднимает встроенный сервер PHP на временной копии проекта (реальные `.env` и `server-data` не затрагиваются) и проверяет статику, закрытие служебных файлов, `/api/public`, валидацию заявок, вход, CSRF, модерацию, загрузки/удаление файлов, все CRUD админки, кэш ИИ, смену пароля и закрытие сессий, Telegram webhook (без реальной отправки), лимиты и CLI `set-password.php`.
+- Автотест: `tests/php-backend.test.js` поднимает встроенный сервер PHP на временной копии проекта (реальные `.env` и `server-data` не затрагиваются) и проверяет статику, закрытие служебных файлов, `/api/public`, валидацию заявок, вход, CSRF, модерацию, загрузки/удаление файлов, все CRUD админки, кэш ИИ, Telegram webhook (без реальной отправки), отклики организаций (ссылка-приглашение, привязка чата, лимиты, `/responses`), смену пароля и закрытие сессий, лимиты и CLI `set-password.php`.
   Запуск: `PHP_BIN=C:\path\to\php.exe node tests/php-backend.test.js` (если PHP не найден, тест выводит `SKIP` и завершается успешно). В `npm test` он включён последним.

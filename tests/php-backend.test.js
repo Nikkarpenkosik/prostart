@@ -183,7 +183,11 @@ async function run() {
     assert.equal(honeypot.status, 201, 'Ловушка для ботов отвечает 201, но ничего не сохраняет');
     const created = await request('POST', '/api/submissions', SUBMISSION);
     assert.equal(created.status, 201);
-    assert.deepEqual(created.body, { ok: true });
+    assert.equal(created.body.ok, true);
+    assert.match(created.body.replyLink, /^https:\/\/t\.me\/prostartbrsmbot\?start=r_[a-f0-9]{16}$/, 'Ответ на заявку содержит ссылку для подключения Telegram-бота');
+    const badTgOrg = await request('POST', '/api/submissions', { ...SUBMISSION, telegram: 'not valid!' });
+    assert.equal(badTgOrg.status, 400, 'Некорректный Telegram организации отклоняется');
+    assert.match(badTgOrg.body.error, /Telegram организации/);
 
     /* 4. Вход в админку и сессии */
     const wrongLogin = await request('POST', '/api/admin/login', { login: 'admin', password: 'WrongPassword1' });
@@ -376,6 +380,100 @@ async function run() {
     assert.equal((await request('DELETE', `/api/admin/explanations/${exp.body.id}`, null, session)).status, 200);
     assert.equal((await request('POST', '/api/ai/explain', { title: 'Тестовая работа' })).status, 503);
 
+    /* 6b. Отклики организаций: ссылка на бота, подключение чата, отклики подростков */
+    fs.rmSync(path.join(dataDir, 'rate.json'), { force: true });
+    const orgSubmit = await request('POST', '/api/submissions', { ...SUBMISSION, title: 'Заявка организации с откликами', telegram: '@TestOrg' });
+    assert.equal(orgSubmit.status, 201, 'Заявка с Telegram организации принимается');
+    assert.match(orgSubmit.body.replyLink, /^https:\/\/t\.me\/prostartbrsmbot\?start=r_[a-f0-9]{16}$/);
+    const orgToken = orgSubmit.body.replyLink.split('start=r_')[1];
+    let orgState = await request('GET', '/api/admin/state', null, session);
+    const orgSub = orgState.body.submissions.find(x => x.title === 'Заявка организации с откликами');
+    assert.ok(orgSub, 'Заявка с Telegram видна в админке');
+    assert.equal(orgSub.telegram, 'TestOrg', 'Telegram организации сохраняется без @');
+    assert.equal(orgSub.replyToken, orgToken, 'Токен из ссылки совпадает с токеном заявки');
+    assert.equal(orgState.body.botUsername, 'prostartbrsmbot', 'Админка получает имя бота для ссылки');
+    assert.equal(orgState.body.tgEnabled, false, 'Без TG_TOKEN бот выключен');
+    assert.ok(Array.isArray(orgState.body.responses), 'В состоянии админки есть список откликов');
+
+    const respBody = { vacancyId: 'sub-' + orgSub.id, name: 'Иван Подросток', telegram: '@ivan_teen', message: 'Хочу попробовать эту работу, свободен после уроков.', consent: true };
+    assert.equal((await request('POST', '/api/responses', respBody)).status, 404, 'На неопубликованную заявку отклик не принимается');
+    assert.equal((await request('GET', '/api/public')).body.vacancies.some(v => v.id === 'sub-' + orgSub.id), false);
+    const orgApproved = await request('POST', `/api/admin/submissions/${orgSub.id}/decision`, { status: 'approved', checked: true }, session);
+    assert.equal(orgApproved.status, 200);
+    assert.equal(orgApproved.body.replyToken, orgToken, 'Одобрение не меняет токен подключения бота');
+    const orgVac = (await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id);
+    assert.ok(orgVac, 'Одобренная заявка организации попадает в /api/public');
+    assert.equal(orgVac.internal, true);
+    assert.equal(orgVac.acceptsResponses, true);
+    assert.equal(orgVac.sourceName, 'Заявка организации');
+
+    const badRespTg = await request('POST', '/api/responses', { ...respBody, telegram: 'плохой' });
+    assert.equal(badRespTg.status, 400);
+    assert.match(badRespTg.body.error, /Telegram/);
+    const noConsent = await request('POST', '/api/responses', { ...respBody, consent: false });
+    assert.equal(noConsent.status, 400);
+    assert.match(noConsent.body.error, /согласие/);
+    const shortMsg = await request('POST', '/api/responses', { ...respBody, message: 'да' });
+    assert.equal(shortMsg.status, 400);
+    const shortName = await request('POST', '/api/responses', { ...respBody, name: 'Я' });
+    assert.equal(shortName.status, 400);
+    const trapResp = await request('POST', '/api/responses', { ...respBody, website: 'http://spam.example' });
+    assert.equal(trapResp.status, 201, 'Honeypot-отклик отвечает 201, но не сохраняется');
+    assert.equal(trapResp.body.delivered, false);
+    let dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.responses.length, 0, 'Отклонённые и honeypot-отклики не сохраняются');
+
+    const resp1 = await request('POST', '/api/responses', respBody);
+    assert.equal(resp1.status, 201);
+    assert.deepEqual(resp1.body, { ok: true, delivered: false }, 'Без подключённого чата отклик сохраняется, но не доставляется');
+    dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.responses.length, 1);
+    assert.equal(dbNow.responses[0].submissionId, orgSub.id);
+    assert.equal(dbNow.responses[0].name, 'Иван Подросток');
+    assert.equal(dbNow.responses[0].telegram, 'ivan_teen', 'Telegram подростка сохраняется без @');
+    assert.equal(dbNow.responses[0].message, respBody.message);
+    assert.ok(dbNow.responses[0].createdAt && dbNow.responses[0].id);
+
+    /* Подключение чата организации по ссылке t.me/<bot>?start=r_<token> */
+    const tgHook = update => request('POST', '/api/tg/webhook', update, {}, { 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' });
+    const tgMsg = (id, chatId, username, text) => ({ update_id: id, message: { message_id: id, from: { id: chatId, username }, chat: { id: chatId }, text } });
+    assert.equal((await tgHook(tgMsg(10, 900, 'test_org', '/start r_' + orgToken))).status, 200);
+    dbNow = readFixtureJson('db.json');
+    let linkedSub = dbNow.submissions.find(x => x.id === orgSub.id);
+    assert.equal(linkedSub.chatId, 900, 'Чат организации привязывается к заявке');
+    assert.equal(linkedSub.chatUsername, 'test_org');
+    assert.ok(linkedSub.chatLinkedAt, 'Время подключения чата сохраняется');
+    assert.notEqual(readFixtureJson('tg-bot.json').moderatorChatId, 900, 'Организация не становится модератором');
+    assert.equal(readFixtureJson('tg-bot.json').subscribers.length, 0, 'Чат организации не попадает в подписчики рассылки');
+    assert.equal((await tgHook(tgMsg(11, 901, 'other_chat', '/start r_' + orgToken))).status, 200);
+    dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.submissions.find(x => x.id === orgSub.id).chatId, 900, 'Другой чат не может перехватить подключение');
+    assert.equal((await tgHook(tgMsg(12, 902, 'third_chat', '/start r_0000000000000000'))).status, 200);
+    assert.ok(!readFixtureJson('db.json').submissions.some(x => x.chatId === 902), 'Неверный токен не подключает чат');
+
+    /* Лимит откликов: 3 в час с IP */
+    assert.equal((await request('POST', '/api/responses', { ...respBody, name: 'Второй отклик', telegram: '@second_teen' })).status, 201);
+    assert.equal((await request('POST', '/api/responses', { ...respBody, name: 'Третий отклик', telegram: '@third_teen' })).status, 201);
+    const respLimited = await request('POST', '/api/responses', { ...respBody, name: 'Четвёртый отклик', telegram: '@fourth_teen' });
+    assert.equal(respLimited.status, 429, 'Четвёртый отклик за час отклоняется');
+    assert.match(respLimited.body.error, /Слишком много откликов/);
+
+    /* После подключения чата отклик уходит в чат организации (без TG_TOKEN доставка не подтверждается) */
+    fs.rmSync(path.join(dataDir, 'rate.json'), { force: true });
+    const respAfterLink = await request('POST', '/api/responses', { ...respBody, name: 'После подключения', telegram: '@linked_teen' });
+    assert.equal(respAfterLink.status, 201);
+    assert.equal(respAfterLink.body.delivered, false);
+    dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.responses.length, 4);
+    assert.equal(dbNow.responses[0].name, 'После подключения', 'Новые отклики — в начале списка');
+    assert.equal((await tgHook(tgMsg(13, 900, 'test_org', '/responses'))).status, 200, 'Команда /responses обрабатывается');
+    assert.equal((await tgHook(tgMsg(14, 123, 'stranger', '/responses'))).status, 200, 'Чужой чат получает подсказку, а не отклики');
+    orgState = await request('GET', '/api/admin/state', null, session);
+    const linkedState = orgState.body.submissions.find(x => x.id === orgSub.id);
+    assert.equal(linkedState.chatId, 900);
+    assert.equal(linkedState.chatUsername, 'test_org');
+    assert.equal(orgState.body.responses.filter(r => r.submissionId === orgSub.id).length, 4, 'Все отклики видны в админке');
+
     /* 7. Обязательная смена пароля и смена пароля (другие сессии закрываются) */
     const users = readFixtureJson('users.json');
     users[0].mustChange = true;
@@ -428,9 +526,10 @@ async function run() {
     assert.equal((await request('GET', '/api/tg/webhook')).status, 404);
 
     /* 9. Лимиты запросов: 5 заявок в час с одного IP */
-    for (let i = 0; i < 4; i++) {
+    fs.rmSync(path.join(dataDir, 'rate.json'), { force: true });
+    for (let i = 0; i < 5; i++) {
       const r = await request('POST', '/api/submissions', { ...SUBMISSION, title: SUBMISSION.title + ' ' + i });
-      assert.equal(r.status, 201, `Заявка №${i + 2} должна приниматься`);
+      assert.equal(r.status, 201, `Заявка №${i + 1} должна приниматься`);
     }
     const limited = await request('POST', '/api/submissions', SUBMISSION);
     assert.equal(limited.status, 429);

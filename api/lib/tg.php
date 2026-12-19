@@ -100,7 +100,9 @@ function tg_handle_message(array $msg): void {
     $text = trim((string)($msg['text'] ?? ''));
     if ($chatId === null || $text === '' || $text[0] !== '/') return;
     $from = is_array($msg['from'] ?? null) ? $msg['from'] : [];
-    $first = preg_split('/\s+/u', $text)[0] ?? '';
+    $parts = preg_split('/\s+/u', $text);
+    $first = $parts[0] ?? '';
+    $arg = (string)($parts[1] ?? '');
     $cmd = strtolower(explode('@', $first)[0] ?? '');
     $site = TG_SITE_URL;
 
@@ -108,6 +110,31 @@ function tg_handle_message(array $msg): void {
     $moderatorHelp = "Режим модератора включён ✅\n\nСюда будут приходить новые заявки от организаций и уведомления о решениях.\nМодерация: {$site}/admin/\n\nКоманды:\n/pending — сколько заявок ждёт проверки\n/help — эта справка";
 
     if ($cmd === '/start') {
+        // Подключение чата организации к вакансии: ссылка https://t.me/<bot>?start=r_<token>.
+        if (str_starts_with($arg, 'r_')) {
+            $token = substr($arg, 2);
+            $sub = null;
+            $conflict = false;
+            if (preg_match('/^[a-f0-9]{16}$/', $token)) {
+                update_db(function (array &$db) use ($token, $chatId, $from, &$sub, &$conflict): void {
+                    foreach ($db['submissions'] as $k => $s) {
+                        if (!is_array($s) || ($s['replyToken'] ?? '') !== $token) continue;
+                        if (!empty($s['chatId']) && (string)$s['chatId'] !== (string)$chatId) { $conflict = true; $sub = $s; return; }
+                        $db['submissions'][$k]['chatId'] = $chatId;
+                        $db['submissions'][$k]['chatUsername'] = (string)($from['username'] ?? '');
+                        $db['submissions'][$k]['chatLinkedAt'] = iso_now();
+                        $sub = $db['submissions'][$k];
+                        return;
+                    }
+                });
+            }
+            if (!$sub) { tg_send($chatId, 'Ссылка для подключения недействительна или устарела. Попроси у модератора новую.'); return; }
+            if ($conflict) { tg_send($chatId, 'Эта вакансия уже подключена к другому чату. Если это ошибка — напиши модератору.'); return; }
+            $status = (string)($sub['status'] ?? 'pending');
+            $tail = $status === 'approved' ? '' : "\n\n⏳ Заявка ещё на проверке — отклики начнут приходить после публикации.";
+            tg_send($chatId, "✅ Чат подключён к вакансии «{$sub['title']}».\nСюда будут приходить отклики подростков: имя, @username и сообщение — сможешь ответить им в Telegram.\n\nКоманды:\n/responses — последние отклики\n/help — справка{$tail}");
+            return;
+        }
         if (tg_is_moderator($from)) {
             with_lock('tg-bot', function () use ($chatId): void {
                 $st = tg_load_state();
@@ -124,6 +151,27 @@ function tg_handle_message(array $msg): void {
             tg_save_state($st);
         });
         tg_send($chatId, $userHelp);
+        return;
+    }
+    if ($cmd === '/responses') {
+        $db = load_db();
+        $linked = [];
+        foreach ($db['submissions'] as $s) {
+            if (is_array($s) && (string)($s['chatId'] ?? '') === (string)$chatId) $linked[(string)($s['id'] ?? '')] = $s;
+        }
+        if (!$linked) { tg_send($chatId, 'Этот чат пока не подключён ни к одной вакансии. Открой ссылку от модератора.'); return; }
+        $titles = implode(', ', array_map(fn($s) => '«' . ($s['title'] ?? '') . '»', array_values($linked)));
+        $list = [];
+        foreach ((array)($db['responses'] ?? []) as $r) {
+            if (is_array($r) && isset($linked[(string)($r['submissionId'] ?? '')])) $list[] = $r;
+        }
+        if (!$list) { tg_send($chatId, "Откликов на {$titles} пока нет."); return; }
+        $lines = [];
+        foreach (array_slice($list, 0, 5) as $r) {
+            $vTitle = (string)($linked[(string)($r['submissionId'] ?? '')]['title'] ?? '');
+            $lines[] = "👤 {$r['name']} · @{$r['telegram']}\n«{$vTitle}»\n{$r['message']}\nНаписать: https://t.me/{$r['telegram']}";
+        }
+        tg_send($chatId, "Последние отклики на {$titles}:\n\n" . implode("\n\n", $lines));
         return;
     }
     if ($cmd === '/help') { tg_send($chatId, tg_is_moderator($from) ? $moderatorHelp : $userHelp); return; }

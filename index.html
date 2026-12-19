@@ -30,7 +30,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Onest:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="styles.css?v=20261217" rel="stylesheet"/>
+<link href="styles.css?v=20261219" rel="stylesheet"/>
 <link href="winter.css" rel="stylesheet"/>
 <script defer="" src="data/jobs.js"></script>
 <script defer="" src="data/vacancies.js"></script>
@@ -40,7 +40,7 @@
 <script defer="" src="demo-backend.js"></script>
 <script defer="" src="data/news.js"></script>
 <script defer="" src="data/hero-slides.js"></script>
-<script defer="" src="app.js?v=20261218"></script>
+<script defer="" src="app.js?v=20261219"></script>
 <script defer="" src="winter.js"></script>
 <script defer="" src="motion.js"></script>
 </head>
@@ -287,7 +287,7 @@
 <div class="partner-submit-intro">
 <div class="eyebrow"><span class="eyebrow-line"></span> ДЛЯ РАБОТОДАТЕЛЕЙ</div>
 <h2 id="partnerSubmitTitle">Добавить предложение на проверку</h2>
-<p>Заполни карточку от имени организации — заявка уйдёт на проверку.</p>
+<p>Заполни карточку от имени организации — заявка уйдёт на проверку. После публикации подростки смогут откликнуться прямо на сайте, а отклики с именем и @username придут в Telegram организации.</p>
 </div>
 <form class="partner-submit-form" id="opportunityForm"><label aria-hidden="true" class="hp">Не заполняй это поле<input autocomplete="off" name="website" tabindex="-1" type="text"/></label>
 <label class="form-field"><span>Название предложения *</span><input maxlength="100" name="title" placeholder="Например, помощник в библиотеке" required=""/></label>
@@ -299,9 +299,20 @@
 <label class="form-field"><span>Оплата / условия *</span><input maxlength="80" name="pay" placeholder="Например, по условиям организатора" required=""/></label>
 <label class="form-field"><span>График / длительность</span><input maxlength="80" name="schedule" placeholder="Например, по согласованию"/></label>
 <label class="form-field form-field-wide"><span>Ссылка на запись ГСЗ (для обычной вакансии)</span><input name="gszUrl" placeholder="https://gsz.gov.by/registration/..." type="url"/></label>
+<label class="form-field form-field-wide"><span>Telegram организации (необязательно — для откликов с сайта)</span><input maxlength="40" name="telegram" placeholder="@organization"/></label>
 <label class="form-field form-field-wide"><span>Описание и условия *</span><textarea maxlength="1200" name="description" placeholder="Обязанности, требования, формат участия и важные условия" required="" rows="4"></textarea></label>
-<div class="partner-submit-foot"><p>Не указывай личные данные. Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ.</p><button class="button button-primary" type="submit">Добавить в локальную очередь <span aria-hidden="true">→</span></button></div>
+<div class="partner-submit-foot"><p>Не указывай личные данные. Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ. После отправки появится ссылка: открой её в Telegram и нажми «Запустить» — бот подключится к заявке, и отклики подростков будут приходить в этот чат.</p><button class="button button-primary" type="submit">Отправить на проверку <span aria-hidden="true">→</span></button></div>
 </form>
+<div class="partner-submit-result" hidden="" id="partnerSubmitResult">
+<h3>Заявка отправлена на проверку ✅</h3>
+<p>Чтобы получать отклики подростков в Telegram, подключи бота к этой заявке: открой ссылку ниже и нажми «Запустить» (или отправь ссылку коллеге, который будет отвечать соискателям). Пока заявка на проверке, отклики начнут приходить после публикации.</p>
+<div class="partner-submit-actions">
+<a class="button button-primary" href="#" id="partnerBotLink" rel="noopener noreferrer" target="_blank">Открыть бота и подключить отклики <span aria-hidden="true">↗</span></a>
+<button class="button button-outline" id="partnerBotCopy" type="button">Скопировать ссылку</button>
+</div>
+<p class="partner-submit-hint">Ссылка для подключения: <code id="partnerBotLinkText"></code></p>
+<p class="partner-submit-hint">Бот <a href="https://t.me/prostartbrsmbot" id="partnerBotProfile" rel="noopener noreferrer" target="_blank">@prostartbrsmbot</a> пришлёт в подключённый чат имя, @username и сообщение каждого откликнувшегося. Команда /responses покажет последние отклики.</p>
+</div>
 </section></div></section><footer class="site-footer">
 <div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="parents" type="button">Родителям</button><button data-nav="submit" type="button">Организациям</button></div></div>
 <div class="footer-source-links"><span>Полезные официальные источники:</span><a href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Государственный банк вакансий ↗</a><a href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Временная занятость молодёжи ↗</a><a href="https://minskbrsm.by/direction-info/2" rel="noopener noreferrer" target="_blank">Трудоустройство молодёжи · Минск БРСМ ↗</a><a data-nav="submit" href="#submit">Предложить возможность</a></div>

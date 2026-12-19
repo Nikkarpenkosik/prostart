@@ -11,9 +11,10 @@
 
   const fail = (status, message) => Object.assign(new Error(message), { status });
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const replyToken = () => Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
   const clone = x => JSON.parse(JSON.stringify(x));
-  function seed() { const s = window.SEED_CONTENT || { gallery: [], volunteers: [] }; return { gallery: clone(s.gallery), volunteers: clone(s.volunteers), documents: clone(s.documents || []), explanations: [], submissions: [] }; }
-  function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.gallery && d.volunteers && d.submissions) { if (!d.documents) d.documents = clone((window.SEED_CONTENT || {}).documents || []); if (!d.explanations) d.explanations = []; return d; } } catch { /* пусто */ } return seed(); }
+  function seed() { const s = window.SEED_CONTENT || { gallery: [], volunteers: [] }; return { gallery: clone(s.gallery), volunteers: clone(s.volunteers), documents: clone(s.documents || []), explanations: [], submissions: [], responses: [] }; }
+  function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.gallery && d.volunteers && d.submissions) { if (!d.documents) d.documents = clone((window.SEED_CONTENT || {}).documents || []); if (!d.explanations) d.explanations = []; if (!d.responses) d.responses = []; for (const s of d.submissions) if (s && !s.replyToken) s.replyToken = replyToken(); return d; } } catch { /* пусто */ } return seed(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw fail(507, 'Память браузера заполнена. Нажми «Сбросить демо» вверху.'); } }
   const str = (v, max, label, req) => { const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if (req && !s) throw fail(400, `${label}: обязательное поле`); if (s.length > max) throw fail(400, `${label}: не длиннее ${max} символов`); return s; };
   const url = (v, label) => { const s = str(v, 300, label); if (!s) return ''; try { const u = new URL(s); if (!/^https?:$/.test(u.protocol)) throw 0; return u.href; } catch { throw fail(400, `${label}: некорректная ссылка`); } };
@@ -29,7 +30,9 @@
     });
   }
   const pubVacancy = s => ({ id: 'sub-' + s.id, title: s.title, employer: s.employer, city: s.city, category: s.sphere || s.catalogCategory, catalogCategory: s.catalogCategory, pay: s.pay, schedule: s.schedule || 'График уточняется',
-    short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description, description: s.description, tag: s.offerType === 'vacancy' ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false });
+    short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description, description: s.description, tag: s.offerType === 'vacancy' ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false, internal: true, acceptsResponses: true, sourceName: 'Заявка организации' });
+  const DEMO_BOT = 'prostartbrsmbot';
+  const botLink = s => s && s.replyToken ? `https://t.me/${DEMO_BOT}?start=r_${s.replyToken}` : '';
   const move = (list, id, dir) => { const i = list.findIndex(x => x.id === id); if (i < 0) throw fail(404, 'Не найдено'); const j = dir === 'up' ? i - 1 : i + 1; if (j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]]; };
 
   function gallery(b, old) {
@@ -53,7 +56,20 @@
     if (!CATS.includes(cat)) throw fail(400, 'Категория: выбери значение из списка');
     const gszUrl = url(b.gszUrl, 'Ссылка на запись ГСЗ');
     if (offerType === 'vacancy') { if (!gszUrl) throw fail(400, 'Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ'); const u = new URL(gszUrl); if (u.hostname !== 'gsz.gov.by' || u.protocol !== 'https:') throw fail(400, 'Ссылка должна вести на https://gsz.gov.by/…'); }
-    return { id: uid(), status: 'pending', createdAt: new Date().toISOString(), offerType, catalogCategory: cat, gszUrl, title: str(b.title, 100, 'Название', 1), employer: str(b.employer, 100, 'Организация', 1), city: str(b.city, 60, 'Город', 1), sphere: str(b.sphere, 60, 'Сфера'), pay: str(b.pay, 80, 'Оплата / условия', 1), schedule: str(b.schedule, 80, 'График'), description: String(b.description || '').trim().slice(0, 1200) || (() => { throw fail(400, 'Описание: обязательное поле'); })() };
+    const tg = str(b.telegram, 40, 'Telegram организации').replace(/^@+/, '');
+    if (tg && !/^[A-Za-z0-9_]{4,32}$/.test(tg)) throw fail(400, 'Telegram организации: укажи имя пользователя вида @organization');
+    const replyToken = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    return { id: uid(), status: 'pending', createdAt: new Date().toISOString(), replyToken, telegram: tg, offerType, catalogCategory: cat, gszUrl, title: str(b.title, 100, 'Название', 1), employer: str(b.employer, 100, 'Организация', 1), city: str(b.city, 60, 'Город', 1), sphere: str(b.sphere, 60, 'Сфера'), pay: str(b.pay, 80, 'Оплата / условия', 1), schedule: str(b.schedule, 80, 'График'), description: String(b.description || '').trim().slice(0, 1200) || (() => { throw fail(400, 'Описание: обязательное поле'); })() };
+  }
+  function response(b) {
+    if (b.website) return null;
+    const vm = /^sub-([a-z0-9]+)$/.exec(str(b.vacancyId, 40, 'Вакансия', 1)); if (!vm) throw fail(400, 'Вакансия не найдена');
+    const name = str(b.name, 60, 'Имя', 1); if (name.length < 2) throw fail(400, 'Имя: не короче 2 символов');
+    const telegram = str(b.telegram, 40, 'Твой Telegram', 1).replace(/^@+/, '');
+    if (!/^[A-Za-z0-9_]{4,32}$/.test(telegram)) throw fail(400, 'Telegram: укажи имя пользователя вида @username');
+    const message = str(b.message, 800, 'Сообщение', 1); if (message.length < 5) throw fail(400, 'Сообщение: напиши чуть подробнее (от 5 символов)');
+    if (!b.consent) throw fail(400, 'Нужно согласие на передачу контакта организации');
+    return { id: uid(), submissionId: vm[1], name, telegram, message, createdAt: new Date().toISOString() };
   }
 
   async function handle(method, route, b) {
@@ -64,7 +80,14 @@
       if (hit) return { text: hit.text, source: hit.source };
       return { text: `ДЕМО-РЕЖИМ. Здесь был бы ответ ИИ про работу «${title}»: на настоящем сервере он коротко и простым языком объяснит, что делает человек на этой работе, какие навыки нужны и на что обратить внимание.`, source: 'ai' };
     }
-    if (route === 'submissions' && method === 'POST') { const it = submission(b); if (it) { db.submissions.unshift(it); save(); } return { ok: true }; }
+    if (route === 'submissions' && method === 'POST') { const it = submission(b); let replyLink = ''; if (it) { db.submissions.unshift(it); save(); replyLink = botLink(it); } return { ok: true, replyLink }; }
+    if (route === 'responses' && method === 'POST') {
+      const it = response(b); if (!it) return { ok: true, delivered: false };
+      const sub = db.submissions.find(s => s.id === it.submissionId);
+      if (!sub || sub.status !== 'approved') throw fail(404, 'Вакансия не найдена или снята с публикации');
+      db.responses = db.responses || []; db.responses.unshift(it); save();
+      return { ok: true, delivered: false };
+    }
     if (route === 'admin/login' && method === 'POST') {
       if (String(b.login).trim().toLowerCase() !== DEMO_LOGIN || b.password !== DEMO_PASS) throw fail(401, 'Неверный логин или пароль');
       sessionStorage.setItem(SKEY, '1'); return { login: DEMO_LOGIN, csrf: 'demo', mustChange: false };
@@ -74,7 +97,7 @@
     if (!authed()) throw fail(401, 'Нужен вход');
     if (route === 'admin/logout') { sessionStorage.removeItem(SKEY); return { ok: true }; }
     if (route === 'admin/password') throw fail(400, 'В демо-режиме смена пароля отключена');
-    if (route === 'admin/state') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, explanations: db.explanations, aiEnabled: false, submissions: db.submissions, categories: CATS };
+    if (route === 'admin/state') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, explanations: db.explanations, aiEnabled: false, submissions: db.submissions, responses: db.responses || [], categories: CATS, botUsername: DEMO_BOT, tgEnabled: false };
     if (route === 'admin/upload') { const u = await shrink(b.dataUrl); return { url: u }; }
     if (route === 'admin/explanations' && method === 'POST') {
       const title = str(b.title, 100, 'Название работы', 1), text = str(b.text, 1200, 'Пояснение', 1), key = aiKey(title);
@@ -111,10 +134,11 @@
     }
     if ((m = /^admin\/submissions\/([^/]+)(\/decision)?$/.exec(route))) {
       const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw fail(404, 'Не найдено');
-      if (!m[2] && method === 'DELETE') { db.submissions.splice(i, 1); save(); return { ok: true }; }
+      if (!m[2] && method === 'DELETE') { db.submissions.splice(i, 1); db.responses = (db.responses || []).filter(r => !r || r.submissionId !== m[1]); save(); return { ok: true }; }
       if (m[2] && method === 'POST') {
         const s = db.submissions[i]; if (!['approved', 'rejected', 'pending'].includes(b.status)) throw fail(400, 'Некорректный статус');
         if (b.status === 'approved' && s.offerType === 'vacancy' && b.checked !== true) throw fail(400, 'Подтверди, что сверил вакансию с записью в банке вакансий ГСЗ');
+        if (!s.replyToken) s.replyToken = replyToken();
         Object.assign(s, { status: b.status, note: str(b.note, 300, 'Комментарий'), reviewedBy: DEMO_LOGIN, reviewedAt: new Date().toISOString(), checked: b.status === 'approved' && !!b.checked }); save(); return s;
       }
     }
@@ -135,7 +159,7 @@
 
   window.fetch = async function (input, init) {
     const u = typeof input === 'string' ? input : input.url;
-    const m = /(?:^|\/)api\/(public|submissions|ai\/explain|admin\/[^?]*)(?:\?.*)?$/.exec(u);
+    const m = /(?:^|\/)api\/(public|submissions|responses|ai\/explain|admin\/[^?]*)(?:\?.*)?$/.exec(u);
     if (!m) return realFetch(input, init);
     if (!active) {
       try { const r = await realFetch(input, init); if ((r.headers.get('content-type') || '').includes('json')) return r; } catch { /* сервера нет */ }

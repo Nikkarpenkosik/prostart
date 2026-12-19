@@ -68,6 +68,7 @@ define('AI_DAILY_LIMIT', ((int)env_value('AI_DAILY_LIMIT', '300')) ?: 300);
 
 define('TG_TOKEN', env_value('TG_TOKEN'));
 define('TG_MODERATOR_USERNAME', strtolower(ltrim(env_value('TG_MODERATOR_USERNAME'), '@')));
+define('TG_BOT_USERNAME', ltrim(env_value('TG_BOT_USERNAME', 'prostartbrsmbot'), '@'));
 define('TG_SITE_URL', rtrim(env_value('SITE_URL', 'http://127.0.0.1:3000'), '/'));
 define('TG_WEBHOOK_SECRET', env_value('TG_WEBHOOK_SECRET'));   // необязательно; если пусто — выводится из TG_TOKEN
 

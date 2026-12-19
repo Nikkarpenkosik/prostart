@@ -30,6 +30,10 @@
   }
   let toastTimer;
   function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3600); }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast('Ссылка скопирована'); }
+    catch { window.prompt('Скопируй ссылку:', text); }
+  }
   async function run(btn, fn) {
     if (btn) btn.disabled = true;
     try { await fn(); } catch (e) {
@@ -145,6 +149,10 @@
     let gszOk = false; try { const u = new URL(s.gszUrl); gszOk = u.protocol === 'https:' && u.hostname === 'gsz.gov.by'; } catch { /* нет ссылки */ }
     const note = h('input', { maxlength: '300', placeholder: 'Комментарий (необязательно)', value: s.note || '' });
     const check = h('input', { type: 'checkbox', checked: s.checked });
+    const botName = (state && state.botUsername) || 'prostartbrsmbot';
+    const botLink = s.replyToken ? `https://t.me/${botName}?start=r_${s.replyToken}` : '';
+    const responses = ((state && state.responses) || []).filter(r => r && r.submissionId === s.id);
+    const shownResponses = responses.slice(0, 30);
     const decide = (btn, status) => run(btn, async () => { await api(`/submissions/${s.id}/decision`, { method: 'POST', body: { status, note: note.value, checked: check.checked } }); toast(status === 'approved' ? 'Опубликовано' : status === 'rejected' ? 'Отклонено' : 'Снято с публикации'); await reload(); });
     return h('article', { class: 'card ' + s.status },
       h('div', { class: 'meta' }, h('span', { class: 'tag ' + s.status }, STATUS[s.status]), h('span', { class: 'tag' }, isVac ? 'ВАКАНСИЯ' : 'ПРОГРАММА / ИНИЦИАТИВА'), h('span', {}, fmtDate(s.createdAt))),
@@ -152,7 +160,19 @@
       h('div', { class: 'meta' }, h('span', {}, '🏢 ' + s.employer), h('span', {}, '📍 ' + s.city), h('span', {}, '🏷 ' + s.catalogCategory + (s.sphere ? ' · ' + s.sphere : '')), h('span', {}, '💰 ' + s.pay), s.schedule ? h('span', {}, '🕒 ' + s.schedule) : null),
       h('p', { class: 'desc' }, s.description),
       s.gszUrl ? h('p', {}, 'Ссылка ГСЗ: ', h('a', { href: s.gszUrl, target: '_blank', rel: 'noopener noreferrer' }, s.gszUrl)) : null,
+      s.telegram ? h('p', {}, 'Telegram организации: ', h('a', { href: 'https://t.me/' + s.telegram, target: '_blank', rel: 'noopener noreferrer' }, '@' + s.telegram)) : h('p', { class: 'muted' }, 'Telegram организации не указан.'),
       isVac && !gszOk ? h('p', { class: 'warn' }, 'Нет рабочей ссылки на gsz.gov.by — проверь вакансию вручную.') : null,
+      botLink ? h('div', { class: 'bot-link' },
+        h('p', {}, s.chatId ? `🤖 Бот подключён к чату ${s.chatId}${s.chatUsername ? ' (@' + s.chatUsername + ')' : ''}${s.chatLinkedAt ? ' · ' + fmtDate(s.chatLinkedAt) : ''} — отклики приходят в этот чат.` : '🤖 Бот пока не подключён. Отправь организации ссылку — после перехода и команды /start отклики пойдут в её чат.'),
+        h('p', { class: 'bot-link-url' }, h('a', { href: botLink, target: '_blank', rel: 'noopener noreferrer' }, botLink)),
+        h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => copyText(botLink) }, 'Скопировать ссылку')) : null,
+      h('div', { class: 'response-box' },
+        h('h4', {}, `Отклики подростков${responses.length ? ' · ' + responses.length : ''}`),
+        shownResponses.length
+          ? h('ul', { class: 'response-list' }, shownResponses.map(r => h('li', {},
+            h('div', { class: 'response-who' }, h('b', {}, r.name), ' · ', h('a', { href: 'https://t.me/' + r.telegram, target: '_blank', rel: 'noopener noreferrer' }, '@' + r.telegram), ' · ', h('span', { class: 'muted' }, fmtDate(r.createdAt))),
+            h('p', {}, r.message))), responses.length > shownResponses.length ? h('li', { class: 'muted' }, `…и ещё ${responses.length - shownResponses.length} более ранних`) : null)
+          : h('p', { class: 'muted' }, 'Откликов с сайта пока нет.')),
       s.status !== 'approved' ? h('div', {},
         isVac ? h('label', { class: 'check' }, check, 'Я открыл запись в банке вакансий ГСЗ и сверил название, организацию и условия') : null,
         h('div', { class: 'field', style: 'margin-top:10px' }, note)) : null,

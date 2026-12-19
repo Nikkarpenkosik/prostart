@@ -41,11 +41,14 @@ function loadDb() {
   let existing = null;
   try { existing = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* первый запуск */ }
   const seed = readSeed();
-  if (!existing) { const fresh = { gallery: seed.gallery, volunteers: seed.volunteers, volunteerCampaigns: seed.volunteerCampaigns || [], documents: seed.documents || [], explanations: [], submissions: [] }; writeJson(DB_FILE, fresh); return fresh; }
+  if (!existing) { const fresh = { gallery: seed.gallery, volunteers: seed.volunteers, volunteerCampaigns: seed.volunteerCampaigns || [], documents: seed.documents || [], explanations: [], submissions: [], responses: [] }; writeJson(DB_FILE, fresh); return fresh; }
   let changed = false;
   if (!existing.documents) { existing.documents = seed.documents || []; changed = true; } // база от прошлой версии
   if (!existing.volunteerCampaigns) { existing.volunteerCampaigns = seed.volunteerCampaigns || []; changed = true; }
   if (!existing.explanations) { existing.explanations = []; changed = true; }
+  if (!existing.responses) { existing.responses = []; changed = true; }
+  if (!Array.isArray(existing.submissions)) { existing.submissions = []; changed = true; }
+  for (const s of existing.submissions) if (s && !s.replyToken) { s.replyToken = crypto.randomBytes(8).toString('hex'); changed = true; }
   if (changed) writeJson(DB_FILE, existing);
   return existing;
 }
@@ -53,6 +56,26 @@ const db = loadDb();
 const save = () => writeJson(DB_FILE, db);
 const tg = require('./tg-bot'); // Telegram-бот: уведомления модератору и рассылка подписчикам
 const newId = () => crypto.randomBytes(8).toString('hex');
+const TG_BOT_USERNAME = String(process.env.TG_BOT_USERNAME || 'prostartbrsmbot').replace(/^@/, '');
+const replyLinkFor = s => s && s.replyToken ? `https://t.me/${TG_BOT_USERNAME}?start=r_${s.replyToken}` : '';
+
+/* Подключение чата организации к заявке и выборка откликов для Telegram-бота (long polling). */
+function linkOrgChat(token, chatId, username) {
+  let result = 'missing', sub = null;
+  for (const s of db.submissions) {
+    if (!s || s.replyToken !== token) continue;
+    if (s.chatId && String(s.chatId) !== String(chatId)) { result = 'conflict'; sub = s; break; }
+    s.chatId = chatId; s.chatUsername = username || ''; s.chatLinkedAt = new Date().toISOString(); result = 'ok'; sub = s; break;
+  }
+  if (result === 'ok') save();
+  return { result, sub };
+}
+function orgResponses(chatId) {
+  db.responses = Array.isArray(db.responses) ? db.responses : [];
+  const linked = db.submissions.filter(s => s && s.chatId && String(s.chatId) === String(chatId));
+  const ids = new Set(linked.map(s => s.id));
+  return { linked, list: db.responses.filter(r => r && ids.has(r.submissionId)) };
+}
 
 /* ---------- первый запуск: создаём администратора со случайным паролем ---------- */
 (function ensureAdmin() {
@@ -233,7 +256,8 @@ function publicVacancy(s) {
   return {
     id: 'sub-' + s.id, title: s.title, employer: s.employer, city: s.city, category: s.sphere || s.catalogCategory, catalogCategory: s.catalogCategory,
     pay: s.pay, schedule: s.schedule || 'График уточняется', short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description,
-    description: s.description, tag: isVac ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false
+    description: s.description, tag: isVac ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false,
+    internal: true, acceptsResponses: true, sourceName: 'Заявка организации'
   };
 }
 const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy) });
@@ -251,13 +275,30 @@ function validateSubmission(b) {
     if (!gszUrl) throw new HttpError(400, 'Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ');
     if (new URL(gszUrl).hostname !== 'gsz.gov.by' || new URL(gszUrl).protocol !== 'https:') throw new HttpError(400, 'Ссылка должна вести на https://gsz.gov.by/…');
   }
+  const telegram = clean(b.telegram, 40, { label: 'Telegram организации' }).replace(/^@+/, '');
+  if (telegram && !/^[A-Za-z0-9_]{4,32}$/.test(telegram)) throw new HttpError(400, 'Telegram организации: укажи имя пользователя вида @organization');
   return {
-    id: newId(), status: 'pending', createdAt: new Date().toISOString(), offerType, catalogCategory, gszUrl,
+    id: newId(), status: 'pending', createdAt: new Date().toISOString(), replyToken: crypto.randomBytes(8).toString('hex'), telegram, offerType, catalogCategory, gszUrl,
     title: clean(b.title, 100, { required: true, label: 'Название' }), employer: clean(b.employer, 100, { required: true, label: 'Организация' }),
     city: clean(b.city, 60, { required: true, label: 'Город' }), sphere: clean(b.sphere, 60, { label: 'Сфера' }),
     pay: clean(b.pay, 80, { required: true, label: 'Оплата / условия' }), schedule: clean(b.schedule, 80, { label: 'График' }),
     description: clean(b.description, 1200, { required: true, label: 'Описание', multiline: true })
   };
+}
+/* Отклик подростка на вакансию организации: @username передаётся только этой организации. */
+function validateResponse(b) {
+  if (b.website) return null; // ловушка для ботов — молча игнорируем
+  const vacancyId = clean(b.vacancyId, 40, { required: true, label: 'Вакансия' });
+  const m = /^sub-([a-z0-9]+)$/.exec(vacancyId);
+  if (!m) throw new HttpError(400, 'Вакансия не найдена');
+  const name = clean(b.name, 60, { required: true, label: 'Имя' });
+  if (name.length < 2) throw new HttpError(400, 'Имя: не короче 2 символов');
+  const telegram = clean(b.telegram, 40, { required: true, label: 'Твой Telegram' }).replace(/^@+/, '');
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(telegram)) throw new HttpError(400, 'Telegram: укажи имя пользователя вида @username');
+  const message = clean(b.message, 800, { required: true, label: 'Сообщение', multiline: true });
+  if (message.length < 5) throw new HttpError(400, 'Сообщение: напиши чуть подробнее (от 5 символов)');
+  if (!b.consent) throw new HttpError(400, 'Нужно согласие на передачу контакта организации');
+  return { id: newId(), submissionId: m[1], name, telegram, message, createdAt: new Date().toISOString() };
 }
 function validateGallery(b, existing) {
   const image = b.image ? checkImageUrl(b.image, 'Фото') : (existing && existing.image);
@@ -333,10 +374,35 @@ async function handleApi(req, res, url) {
     const ip = clientIp(req);
     if (rateLimited('sub:' + ip, 5, 3600e3)) throw new HttpError(429, 'Слишком много заявок. Попробуй позже.');
     const item = validateSubmission(await readJsonBody(req, MAX_JSON));
+    let replyLink = '';
     if (item) { hit('sub:' + ip, 3600e3); db.submissions.unshift(item); if (db.submissions.length > 2000) db.submissions.length = 2000; save();
-      tg.notifyModerator(`📥 Новая заявка на модерацию!\n\n${item.title}\n${item.employer} · ${item.city}\nКатегория: ${item.catalogCategory}\nТип: ${item.offerType === 'vacancy' ? 'вакансия' : 'программа/инициатива'}\n\nОткрыть админку: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/admin/`);
+      replyLink = replyLinkFor(item);
+      tg.notifyModerator(`📥 Новая заявка на модерацию!\n\n${item.title}\n${item.employer} · ${item.city}\nКатегория: ${item.catalogCategory}\nТип: ${item.offerType === 'vacancy' ? 'вакансия' : 'программа/инициатива'}${item.telegram ? `\nTelegram организации: @${item.telegram}` : ''}\n\nОткрыть админку: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/admin/`);
     }
-    return send(res, 201, { ok: true });
+    return send(res, 201, { ok: true, replyLink });
+  }
+
+  /* Отклик подростка на вакансию организации: сохраняем и пересылаем в Telegram организации. */
+  if (route === '/api/responses' && method === 'POST') {
+    const ip = clientIp(req);
+    if (rateLimited('resp:' + ip, 3, 3600e3)) throw new HttpError(429, 'Слишком много откликов. Попробуй позже.');
+    const item = validateResponse(await readJsonBody(req, MAX_JSON));
+    if (item) {
+      const sub = db.submissions.find(x => x.id === item.submissionId);
+      if (!sub || sub.status !== 'approved') throw new HttpError(404, 'Вакансия не найдена или снята с публикации');
+      db.responses = Array.isArray(db.responses) ? db.responses : [];
+      db.responses.unshift(item);
+      if (db.responses.length > 5000) db.responses.length = 5000;
+      save(); hit('resp:' + ip, 3600e3);
+      const text = `📬 Новый отклик на «${sub.title}»\n${sub.employer} · ${sub.city}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}`;
+      let delivered = false;
+      if (sub.chatId && typeof tg.send === 'function') {
+        try { const sent = await tg.send(sub.chatId, text); delivered = !!(sent && sent.ok); } catch { /* не доставлено — уведомим модератора */ }
+      }
+      if (!delivered) tg.notifyModerator(`${text}\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: ${replyLinkFor(sub)}`);
+      return send(res, 201, { ok: true, delivered });
+    }
+    return send(res, 201, { ok: true, delivered: false });
   }
 
   if (route === '/api/ai/explain' && method === 'POST') return send(res, 200, await explainJob(req, await readJsonBody(req, MAX_JSON)));
@@ -380,7 +446,7 @@ async function handleApi(req, res, url) {
     const users = loadUsers(); const me = users.find(x => x.login === s.login);
     if (me && me.mustChange) throw new HttpError(403, 'Сначала смени пароль', 'must_change');
 
-    if (route === '/api/admin/state' && method === 'GET') return send(res, 200, { gallery: db.gallery, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], documents: db.documents, explanations: db.explanations, aiEnabled: !!AI_KEY, submissions: db.submissions, categories: CATEGORIES });
+    if (route === '/api/admin/state' && method === 'GET') return send(res, 200, { gallery: db.gallery, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], documents: db.documents, explanations: db.explanations, aiEnabled: !!AI_KEY, submissions: db.submissions, responses: db.responses || [], categories: CATEGORIES, botUsername: TG_BOT_USERNAME, tgEnabled: !!process.env.TG_TOKEN });
     if (route === '/api/admin/upload' && method === 'POST') {
       const b = await readJsonBody(req, MAX_UPLOAD_JSON); return send(res, 201, { url: saveImage(b.dataUrl) });
     }
@@ -438,7 +504,7 @@ async function handleApi(req, res, url) {
     }
 
     if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)$/.exec(route)) && method === 'DELETE') {
-      const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено'); db.submissions.splice(i, 1); save(); return send(res, 200, { ok: true });
+      const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено'); db.submissions.splice(i, 1); db.responses = (db.responses || []).filter(r => !r || r.submissionId !== m[1]); save(); return send(res, 200, { ok: true });
     }
     if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)\/decision$/.exec(route)) && method === 'POST') {
       const sub = db.submissions.find(x => x.id === m[1]); if (!sub) throw new HttpError(404, 'Не найдено');
@@ -446,10 +512,11 @@ async function handleApi(req, res, url) {
       if (!['approved', 'rejected', 'pending'].includes(b.status)) throw new HttpError(400, 'Некорректный статус');
       if (b.status === 'approved' && sub.offerType === 'vacancy' && b.checked !== true) throw new HttpError(400, 'Подтверди, что сверил вакансию с записью в банке вакансий ГСЗ');
       const wasApproved = sub.status === 'approved';
+      if (!sub.replyToken) sub.replyToken = crypto.randomBytes(8).toString('hex');
       sub.status = b.status; sub.note = clean(b.note, 300, { label: 'Комментарий' }); sub.reviewedBy = s.login; sub.reviewedAt = new Date().toISOString(); sub.checked = b.status === 'approved' ? !!b.checked : false;
       save();
       if (b.status === 'approved') {
-        tg.notifyModerator(`✅ Заявка «${sub.title}» опубликована (${s.login}).`);
+        tg.notifyModerator(`✅ Заявка «${sub.title}» опубликована (${s.login}).${sub.telegram ? `\nTelegram организации: @${sub.telegram}` : ''}\nСсылка для подключения откликов: ${replyLinkFor(sub)}`);
         if (!wasApproved) tg.broadcast(`🆕 Новое на ПРОСТАРТ!\n\n${sub.title}\n${sub.employer} · ${sub.city}\nКатегория: ${sub.catalogCategory}\n${sub.pay}\n\nПодробнее: ${process.env.SITE_URL || 'http://127.0.0.1:3000'}/#home`);
       } else tg.notifyModerator(`ℹ️ Заявка «${sub.title}»: статус ${b.status} (${s.login}).`);
       return send(res, 200, sub);
@@ -498,6 +565,8 @@ server.listen(PORT, HOST, () => {
   console.log(`ПРОСТАРТ запущен:  сайт  http://${HOST}:${PORT}/   админка  http://${HOST}:${PORT}/admin/`);
   tg.start({
     getPendingCount: () => db.submissions.filter(x => x.status === 'pending').length,
-    getLatest: () => db.submissions.filter(x => x.status === 'approved').slice(0, 5)
+    getLatest: () => db.submissions.filter(x => x.status === 'approved').slice(0, 5),
+    linkChat: linkOrgChat,
+    getResponses: orgResponses
   });
 });

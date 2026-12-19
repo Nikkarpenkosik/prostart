@@ -94,10 +94,12 @@ async function run() {
     const submission = {
       offerType: 'vacancy', catalogCategory: 'Первая работа', gszUrl: 'https://gsz.gov.by/vacancies/test',
       title: 'Тестовая вакансия для Telegram', employer: 'Тестовая организация', city: 'Гомель',
-      sphere: 'Производство', pay: 'По договорённости', schedule: 'Полный день', description: 'Описание тестовой вакансии для проверки уведомлений.'
+      sphere: 'Производство', pay: 'По договорённости', schedule: 'Полный день', description: 'Описание тестовой вакансии для проверки уведомлений.',
+      telegram: '@test_org'
     };
     const created = await request('POST', '/api/submissions', submission);
     assert.equal(created.status, 201);
+    assert.match(created.body.replyLink, /^https:\/\/t\.me\/prostartbrsmbot\?start=r_[a-f0-9]{16}$/, 'Ответ содержит ссылку для подключения бота организации');
     assert.equal(events().filter(x => x.type === 'notifyModerator').length, 1, 'Новая заявка должна уведомлять модератора');
 
     const state = await request('GET', '/api/admin/state', null, session);
@@ -110,6 +112,27 @@ async function run() {
 
     await request('POST', `/api/admin/submissions/${item.id}/decision`, { status: 'approved', checked: true, note: '' }, session);
     assert.equal(events().filter(x => x.type === 'broadcast').length, 1, 'Повторное одобрение не должно дублировать рассылку');
+
+    /* Отклики подростков на вакансию организации: @username и сообщение уходят модератору/организации. */
+    assert.match(created.body.replyLink, new RegExp('start=r_' + item.replyToken + '$'), 'Токен заявки совпадает со ссылкой из ответа');
+    const pub = await request('GET', '/api/public');
+    const pubVac = pub.body.vacancies.find(v => v.id === 'sub-' + item.id);
+    assert.ok(pubVac && pubVac.internal === true && pubVac.acceptsResponses === true && pubVac.sourceName === 'Заявка организации', 'Вакансия организации доступна для откликов');
+    const respBody = { vacancyId: 'sub-' + item.id, name: 'Тест Подросток', telegram: '@test_teen', message: 'Хочу попробовать, свободен после уроков.', consent: true };
+    assert.equal((await request('POST', '/api/responses', { ...respBody, consent: false })).status, 400, 'Без согласия отклик отклоняется');
+    assert.equal((await request('POST', '/api/responses', { ...respBody, telegram: 'плохой' })).status, 400, 'Некорректный @username отклоняется');
+    const notesBefore = events().filter(x => x.type === 'notifyModerator').length;
+    const resp = await request('POST', '/api/responses', respBody);
+    assert.equal(resp.status, 201);
+    assert.equal(resp.body.delivered, false, 'Без подключённого чата отклик не доставлен напрямую');
+    const note = events().filter(x => x.type === 'notifyModerator').slice(notesBefore).pop();
+    assert.ok(note && /@test_teen/.test(note.text) && /start=r_/.test(note.text), 'Модератор получает отклик с @username и ссылкой для подключения бота организации');
+    const stateWithResp = await request('GET', '/api/admin/state', null, session);
+    assert.equal(stateWithResp.body.responses.length, 1, 'Отклик сохраняется в базе и виден в админке');
+    assert.equal(stateWithResp.body.responses[0].submissionId, item.id);
+    assert.equal(stateWithResp.body.responses[0].telegram, 'test_teen');
+    assert.equal(stateWithResp.body.botUsername, 'prostartbrsmbot');
+    assert.equal((await request('POST', '/api/responses', { ...respBody, vacancyId: 'sub-0000000000000000' })).status, 404, 'Отклик на несуществующую вакансию отклоняется');
 
     const gallery = await request('POST', '/api/admin/gallery', {
       image: 'assets/squads/test.jpg', kind: 'Студенческий отряд', name: 'Тестовый студотряд',

@@ -634,6 +634,26 @@ body { font-size: 17px; }
 .partner-submit-foot { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:18px; padding-top:7px; }
 .partner-submit-foot p { max-width:650px; margin:0; color:var(--muted); font-size:12px; line-height:1.6; }
 .partner-submit-foot .button { flex:0 0 auto; }
+.partner-submit-result { margin-top:18px; padding:18px 20px; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--green); }
+.partner-submit-result[hidden] { display:none; }
+.partner-submit-result h3 { margin:0 0 6px; font-size:17px; letter-spacing:-.03em; }
+.partner-submit-result p { margin:0 0 10px; color:var(--ink-soft); font-size:13px; line-height:1.6; }
+.partner-submit-actions { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 10px; }
+.partner-submit-hint { margin:0 0 6px; color:var(--muted); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.partner-submit-hint code { padding:1px 4px; background:var(--surface-soft); color:var(--ink); font-size:12px; }
+.response-form { display:grid; gap:12px; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+.response-form[hidden] { display:none; }
+.response-form h3 { margin:0; font-size:17px; letter-spacing:-.03em; }
+.response-form .form-field textarea { min-height:96px; }
+.response-form .modal-actions { margin-top:4px; padding-top:0; border-top:0; }
+.response-consent { display:flex; align-items:flex-start; gap:9px; color:var(--ink-soft); font-size:12px; line-height:1.5; cursor:pointer; }
+.response-consent input { flex:0 0 auto; width:17px; height:17px; margin:1px 0 0; accent-color:var(--green); }
+.response-status { margin:14px 0 0; padding:10px 12px; background:var(--surface-soft); color:var(--ink-soft); font-size:12px; line-height:1.55; }
+.response-status[hidden] { display:none; }
+.response-status.is-error { border-left:3px solid var(--red); color:var(--red); }
+.response-status.is-success { border-left:3px solid var(--green); color:var(--ink); }
+.source-alt { color:var(--muted); }
+.source-alt a { color:var(--green); font-weight:800; }
 .csv-tools-row { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:13px; }
 .text-button-danger { color:var(--red); }
 .moderation-row { grid-template-columns:minmax(0,1fr) minmax(230px,300px); align-items:start; }

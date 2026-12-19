@@ -93,6 +93,9 @@ function public_vacancy(array $s): array {
         'requirements' => [],
         'ageLabel' => 'Возрастные условия уточняются у организатора',
         'detachment' => false,
+        'internal' => true,
+        'acceptsResponses' => true,
+        'sourceName' => 'Заявка организации',
     ];
 }
 
@@ -125,10 +128,16 @@ function validate_submission(array $b): ?array {
             throw new HttpError(400, 'Ссылка должна вести на https://gsz.gov.by/…');
         }
     }
+    $telegram = ltrim(clean($b['telegram'] ?? null, 40, ['label' => 'Telegram организации']), '@');
+    if ($telegram !== '' && !preg_match('/^[A-Za-z0-9_]{4,32}$/', $telegram)) {
+        throw new HttpError(400, 'Telegram организации: укажи имя пользователя вида @organization');
+    }
     return [
         'id' => new_id(),
         'status' => 'pending',
         'createdAt' => iso_now(),
+        'replyToken' => bin2hex(random_bytes(8)),
+        'telegram' => $telegram,
         'offerType' => $offerType,
         'catalogCategory' => $catalogCategory,
         'gszUrl' => $gszUrl,
@@ -139,6 +148,29 @@ function validate_submission(array $b): ?array {
         'pay' => clean($b['pay'] ?? null, 80, ['required' => true, 'label' => 'Оплата / условия']),
         'schedule' => clean($b['schedule'] ?? null, 80, ['label' => 'График']),
         'description' => clean($b['description'] ?? null, 1200, ['required' => true, 'label' => 'Описание', 'multiline' => true]),
+    ];
+}
+
+/* Отклик подростка на вакансию организации (публичная форма на сайте).
+   Контакт (@username) передаётся только этой организации — для ответа. */
+function validate_response(array $b): ?array {
+    if (!empty($b['website'])) return null; // ловушка для ботов
+    $vacancyId = clean($b['vacancyId'] ?? null, 40, ['required' => true, 'label' => 'Вакансия']);
+    if (!preg_match('/^sub-([a-z0-9]+)$/', $vacancyId, $m)) throw new HttpError(400, 'Вакансия не найдена');
+    $name = clean($b['name'] ?? null, 60, ['required' => true, 'label' => 'Имя']);
+    if (mb_strlen($name, 'UTF-8') < 2) throw new HttpError(400, 'Имя: не короче 2 символов');
+    $telegram = ltrim(clean($b['telegram'] ?? null, 40, ['required' => true, 'label' => 'Твой Telegram']), '@');
+    if (!preg_match('/^[A-Za-z0-9_]{4,32}$/', $telegram)) throw new HttpError(400, 'Telegram: укажи имя пользователя вида @username');
+    $message = clean($b['message'] ?? null, 800, ['required' => true, 'label' => 'Сообщение', 'multiline' => true]);
+    if (mb_strlen($message, 'UTF-8') < 5) throw new HttpError(400, 'Сообщение: напиши чуть подробнее (от 5 символов)');
+    if (empty($b['consent'])) throw new HttpError(400, 'Нужно согласие на передачу контакта организации');
+    return [
+        'id' => new_id(),
+        'submissionId' => $m[1],
+        'name' => $name,
+        'telegram' => $telegram,
+        'message' => $message,
+        'createdAt' => iso_now(),
     ];
 }
 

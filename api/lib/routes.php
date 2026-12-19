@@ -44,9 +44,45 @@ function handle_api(): void {
                 if (count($db['submissions']) > 2000) $db['submissions'] = array_slice($db['submissions'], 0, 2000);
             });
             $type = $item['offerType'] === 'vacancy' ? 'вакансия' : 'программа/инициатива';
-            tg_notify_moderator("📥 Новая заявка на модерацию!\n\n{$item['title']}\n{$item['employer']} · {$item['city']}\nКатегория: {$item['catalogCategory']}\nТип: {$type}\n\nОткрыть админку: " . TG_SITE_URL . '/admin/');
+            $tgLine = !empty($item['telegram']) ? "\nTelegram организации: @{$item['telegram']}" : '';
+            tg_notify_moderator("📥 Новая заявка на модерацию!\n\n{$item['title']}\n{$item['employer']} · {$item['city']}\nКатегория: {$item['catalogCategory']}\nТип: {$type}{$tgLine}\n\nОткрыть админку: " . TG_SITE_URL . '/admin/');
         }
-        send(201, ['ok' => true]);
+        $replyLink = $item && !empty($item['replyToken'])
+            ? 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . $item['replyToken']
+            : '';
+        send(201, ['ok' => true, 'replyLink' => $replyLink]);
+    }
+
+    /* Отклик подростка на вакансию организации: сохраняем и пересылаем в Telegram организации. */
+    if ($route === '/api/responses' && $method === 'POST') {
+        $ip = client_ip();
+        if (rate_limited('resp:' . $ip, 3, 3600 * 1000)) throw new HttpError(429, 'Слишком много откликов. Попробуй позже.');
+        $item = validate_response(read_json_body(MAX_JSON));
+        if ($item) {
+            $sub = null;
+            $db = update_db(function (array &$db) use ($item, &$sub): void {
+                foreach ($db['submissions'] as $s) {
+                    if (is_array($s) && ($s['id'] ?? '') === $item['submissionId']) { $sub = $s; break; }
+                }
+                if (!$sub || ($sub['status'] ?? '') !== 'approved') throw new HttpError(404, 'Вакансия не найдена или снята с публикации');
+                $db['responses'] = is_array($db['responses'] ?? null) ? $db['responses'] : [];
+                array_unshift($db['responses'], $item);
+                if (count($db['responses']) > 5000) $db['responses'] = array_slice($db['responses'], 0, 5000);
+            });
+            hit('resp:' . $ip, 3600 * 1000);
+            $delivered = false;
+            $text = "📬 Новый отклик на «{$sub['title']}»\n{$sub['employer']} · {$sub['city']}\n\n👤 {$item['name']}\n💬 @{$item['telegram']}\n\n{$item['message']}\n\nНаписать: https://t.me/{$item['telegram']}";
+            if (!empty($sub['chatId'])) {
+                $sent = tg_send($sub['chatId'], $text);
+                $delivered = is_array($sent) && !empty($sent['ok']);
+            }
+            if (!$delivered) {
+                $replyLink = 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . ($sub['replyToken'] ?? '');
+                tg_notify_moderator($text . "\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: {$replyLink}");
+            }
+            send(201, ['ok' => true, 'delivered' => $delivered]);
+        }
+        send(201, ['ok' => true, 'delivered' => false]);
     }
 
     if ($route === '/api/ai/explain' && $method === 'POST') {
@@ -137,7 +173,10 @@ function handle_api(): void {
                 'explanations' => $db['explanations'],
                 'aiEnabled' => AI_KEY !== '',
                 'submissions' => $db['submissions'],
+                'responses' => $db['responses'] ?? [],
                 'categories' => CATEGORIES,
+                'botUsername' => TG_BOT_USERNAME,
+                'tgEnabled' => TG_TOKEN !== '',
             ]);
         }
         if ($route === '/api/admin/upload' && $method === 'POST') {
@@ -354,6 +393,7 @@ function handle_api(): void {
                 $i = find_index($db['submissions'], $id);
                 if ($i < 0) throw new HttpError(404, 'Не найдено');
                 array_splice($db['submissions'], $i, 1);
+                $db['responses'] = array_values(array_filter((array)($db['responses'] ?? []), fn($r) => !is_array($r) || ($r['submissionId'] ?? '') !== $id));
             });
             send(200, ['ok' => true]);
         }
@@ -377,11 +417,14 @@ function handle_api(): void {
                 $current['reviewedBy'] = $session['login'];
                 $current['reviewedAt'] = iso_now();
                 $current['checked'] = $status === 'approved' ? $checked : false;
+                if (empty($current['replyToken'])) $current['replyToken'] = bin2hex(random_bytes(8));
                 $db['submissions'][$i] = $current;
                 $sub = $current;
             });
             if ($status === 'approved') {
-                tg_notify_moderator("✅ Заявка «{$sub['title']}» опубликована ({$session['login']}).");
+                $link = 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . ($sub['replyToken'] ?? '');
+                $tgLine = !empty($sub['telegram']) ? "\nTelegram организации: @{$sub['telegram']}" : '';
+                tg_notify_moderator("✅ Заявка «{$sub['title']}» опубликована ({$session['login']}).{$tgLine}\nСсылка для подключения откликов: {$link}");
                 if (!$wasApproved) {
                     tg_broadcast("🆕 Новое на ПРОСТАРТ!\n\n{$sub['title']}\n{$sub['employer']} · {$sub['city']}\nКатегория: {$sub['catalogCategory']}\n{$sub['pay']}\n\nПодробнее: " . TG_SITE_URL . '/#home');
                 }

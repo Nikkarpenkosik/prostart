@@ -50,11 +50,23 @@ const userHelp = 'Привет! Я бот проекта ПРОСТАРТ ✨\n\
 const moderatorHelp = 'Режим модератора включён ✅\n\nСюда будут приходить новые заявки от организаций и уведомления о решениях.\nМодерация: ' + SITE_URL + '/admin/\n\nКоманды:\n/pending — сколько заявок ждёт проверки\n/help — эта справка';
 const isModerator = u => MODERATOR_USERNAME && (u.from.username || '').toLowerCase() === MODERATOR_USERNAME;
 
-async function handleMessage(msg, getPendingCount, getLatest) {
+async function handleMessage(msg, getPendingCount, getLatest, hooks = {}) {
   const chatId = msg.chat.id, text = (msg.text || '').trim();
   if (!text.startsWith('/')) return;
-  const cmd = text.split(/\s+/)[0].split('@')[0].toLowerCase();
+  const parts = text.split(/\s+/);
+  const cmd = parts[0].split('@')[0].toLowerCase();
+  const arg = parts[1] || '';
   if (cmd === '/start') {
+    // Подключение чата организации к заявке: https://t.me/<bot>?start=r_<token>.
+    if (arg.startsWith('r_')) {
+      const token = arg.slice(2);
+      const res = hooks.linkChat && /^[a-f0-9]{16}$/.test(token) ? hooks.linkChat(token, chatId, (msg.from && msg.from.username) || '') : { result: 'missing' };
+      if (res.result === 'missing') return send(chatId, 'Ссылка для подключения недействительна или устарела. Попроси у модератора новую.');
+      if (res.result === 'conflict') return send(chatId, 'Эта вакансия уже подключена к другому чату. Если это ошибка — напиши модератору.');
+      const sub = res.sub || {};
+      const tail = sub.status === 'approved' ? '' : '\n\n⏳ Заявка ещё на проверке — отклики начнут приходить после публикации.';
+      return send(chatId, `✅ Чат подключён к вакансии «${sub.title}».\nСюда будут приходить отклики подростков: имя, @username и сообщение — сможешь ответить им в Telegram.\n\nКоманды:\n/responses — последние отклики\n/help — справка${tail}`);
+    }
     if (isModerator(msg)) {
       state.moderatorChatId = chatId; saveState();
       return send(chatId, moderatorHelp);
@@ -64,6 +76,17 @@ async function handleMessage(msg, getPendingCount, getLatest) {
       saveState();
     }
     return send(chatId, userHelp);
+  }
+  if (cmd === '/responses') {
+    const data = hooks.getResponses ? hooks.getResponses(chatId) : { linked: [], list: [] };
+    if (!data.linked.length) return send(chatId, 'Этот чат пока не подключён ни к одной вакансии. Открой ссылку от модератора.');
+    const titles = data.linked.map(s => `«${s.title}»`).join(', ');
+    if (!data.list.length) return send(chatId, `Откликов на ${titles} пока нет.`);
+    const lines = data.list.slice(0, 5).map(r => {
+      const sub = data.linked.find(s => s.id === r.submissionId);
+      return `👤 ${r.name} · @${r.telegram}\n«${sub ? sub.title : ''}»\n${r.message}\nНаписать: https://t.me/${r.telegram}`;
+    });
+    return send(chatId, `Последние отклики на ${titles}:\n\n${lines.join('\n\n')}`);
   }
   if (cmd === '/help') return send(chatId, isModerator(msg) ? moderatorHelp : userHelp);
   if (cmd === '/stop') {
@@ -80,9 +103,10 @@ async function handleMessage(msg, getPendingCount, getLatest) {
   return send(chatId, 'Не знаю такую команду. Напиши /help');
 }
 
-/* Запуск long polling. getPendingCount/getLatest — функции доступа к базе из server.js. */
-function start({ getPendingCount, getLatest }) {
+/* Запуск long polling. getPendingCount/getLatest/linkChat/getResponses — функции доступа к базе из server.js. */
+function start({ getPendingCount, getLatest, linkChat, getResponses }) {
   if (!TOKEN) { console.log('Telegram-бот: выключен (нет TG_TOKEN в .env)'); return; }
+  const hooks = { linkChat, getResponses };
   let offset = 0, stopped = false;
   async function poll() {
     while (!stopped) {
@@ -91,7 +115,7 @@ function start({ getPendingCount, getLatest }) {
         if (!r.ok) throw new Error(r.description || 'getUpdates failed');
         for (const upd of r.result || []) {
           offset = upd.update_id + 1;
-          if (upd.message) await handleMessage(upd.message, getPendingCount, getLatest).catch(e => console.warn('[tg]', e.message));
+          if (upd.message) await handleMessage(upd.message, getPendingCount, getLatest, hooks).catch(e => console.warn('[tg]', e.message));
         }
       } catch (e) {
         console.warn('[tg] polling:', e.message);
@@ -103,4 +127,4 @@ function start({ getPendingCount, getLatest }) {
   console.log(`Telegram-бот: запущен (long polling)${MODERATOR_USERNAME ? ', модератор @' + MODERATOR_USERNAME : ', модератор не задан — добавь TG_MODERATOR_USERNAME в .env'}`);
 }
 
-module.exports = { start, notifyModerator, broadcast };
+module.exports = { start, notifyModerator, broadcast, send, handleMessage };

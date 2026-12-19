@@ -72,6 +72,7 @@ function load_db(): array {
             'documents' => $seed['documents'],
             'explanations' => [],
             'submissions' => [],
+            'responses' => [],
         ];
         write_json_file(DB_FILE, $fresh);
         return $fresh;
@@ -84,10 +85,18 @@ function load_db(): array {
         'documents' => $seed['documents'],
         'explanations' => [],
         'submissions' => [],
+        'responses' => [],
     ];
     foreach ($defaults as $k => $def) {
         if (!isset($existing[$k]) || !is_array($existing[$k])) { $existing[$k] = $def; $changed = true; }
         else $existing[$k] = array_values($existing[$k]);
+    }
+    /* Заявки прошлых версий без токена подключения Telegram-бота получают токен при загрузке. */
+    foreach ($existing['submissions'] as $i => $sub) {
+        if (is_array($sub) && empty($sub['replyToken'])) {
+            $existing['submissions'][$i]['replyToken'] = bin2hex(random_bytes(8));
+            $changed = true;
+        }
     }
     if ($changed) write_json_file(DB_FILE, $existing);
     return $existing;

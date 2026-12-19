@@ -58,10 +58,19 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeHref = u => /^https?:\/\//i.test(u || '') ? u : '#';
   function formatDate(value){ const t = new Date(value); return Number.isFinite(t.getTime()) ? t.toLocaleDateString('ru-RU') : ''; }
+  // Запасной поиск на rework.by: ссылки ГСЗ иногда не открываются, поэтому рядом с первоисточником
+  // показываем поиск по названию вакансии на rework.by (сами взрослые вакансии rework.by в каталог не попадают).
+  function reworkSearchUrl(title){
+    const q = String(title || '').trim();
+    return q ? `https://rework.by/vakansii/?text=${encodeURIComponent(q)}` : 'https://rework.by/vakansii/';
+  }
+  function isGszJob(j){ return /gsz\.gov\.by/i.test(String(j.sourceUrl || '') + ' ' + String(j.sourceName || '')); }
   function sourceRef(j){
     const url = safeHref(j.sourceUrl || '');
     const name = esc(j.sourceName || 'Открытый источник');
-    return url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
+    const primary = url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
+    if (!isGszJob(j)) return primary;
+    return `${primary} <span class="source-alt">· <a href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer" title="Если ссылка на ГСЗ не открывается — поиск по названию вакансии на rework.by">поиск на rework.by ↗</a></span>`;
   }
   const icons = {
     helmet:'<path d="M3 15a9 9 0 0 1 18 0v2H3z"/><path d="M12 6v9M3 15h18M7 17v2m10-2v2"/>',
@@ -169,14 +178,56 @@
   function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
   function openJob(id){
     const j=allJobs.find(x=>x.id===id); if(!j)return;
-    const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j);
+    const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j), gsz=isGszJob(j);
+    const internal=j.acceptsResponses===true||j.internal===true;
+    const reqs=(j.requirements||[]).filter(Boolean);
     const sourceNote=j.sourceName||j.sourceUrl?`<p class="modal-source">Источник: ${sourceRef(j)}${j.validUntil?` · актуально до ${esc(formatDate(j.validUntil))}`:''}${j.publishedAt?` · опубликовано ${esc(formatDate(j.publishedAt))}`:''}</p>`:'';
-    const closedNote=status!=='open'?`<p class="modal-status-note">${status==='filled'?'Набор по этой вакансии уже завершён.':'Объявление снято с публикации или срок его актуальности истёк.'}${external!=='#'?` Проверить статус: ${sourceRef(j)}.`:''}</p>`:'';
-    const actions=status!=='open'?'':external!=='#'?`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a><button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Отклик подаётся на сайте источника — мы не передаём твои данные третьим лицам.</span></div>`:`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
-    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p><h3>Что важно для участия</h3><ul>${(j.requirements||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:''}${sourceNote}${closedNote}${actions}`, 'vacancy-modal');
+    const closedText=status==='filled'?'Набор по этой вакансии уже завершён.':'Объявление снято с публикации или срок его актуальности истёк.';
+    const closedNote=status!=='open'?`<p class="modal-status-note">${closedText}${external!=='#'?` Проверить статус: ${sourceRef(j)}.`:''}</p>`:'';
+    const gszNote=/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:'';
+    const reworkNote=gsz?`<p class="modal-note">Ссылка на ГСЗ не открывается? <a href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer">Поиск похожих вакансий на rework.by ↗</a></p>`:'';
+    let tail='';
+    if(status!=='open'){
+      tail=`<div class="modal-actions">${external!=='#'?`<a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a>`:''}<span class="modal-note">${closedText}</span></div>`;
+    }else if(internal){
+      tail=`<form class="response-form" id="responseForm" data-vacancy="${esc(j.id)}">
+        <h3>Откликнуться на вакансию</h3>
+        <p class="modal-note">Отклик увидит только организация — в Telegram. Укажи настоящий @username: она напишет тебе туда.</p>
+        <label class="form-field"><span>Имя *</span><input autocomplete="name" maxlength="60" minlength="2" name="name" placeholder="Как к тебе обращаться" required=""/></label>
+        <label class="form-field"><span>Твой Telegram (@username) *</span><input autocomplete="off" maxlength="40" name="telegram" pattern="@?[A-Za-z0-9_]{4,32}" placeholder="@username" required="" title="Имя пользователя Telegram: @username (4–32 латинские буквы, цифры или _)"/></label>
+        <label class="form-field"><span>Сообщение *</span><textarea maxlength="800" minlength="5" name="message" placeholder="Пара слов о себе и почему тебе интересна эта вакансия" required="" rows="3"></textarea></label>
+        <label aria-hidden="true" class="hp">Не заполняй это поле<input autocomplete="off" name="website" tabindex="-1" type="text"/></label>
+        <label class="response-consent"><input name="consent" required="" type="checkbox"/> <span>Согласен(на) передать имя и @username этой организации, чтобы она могла ответить на отклик.</span></label>
+        <div class="modal-actions"><button class="button button-primary" type="submit">Отправить отклик <span>→</span></button><button class="button button-outline" id="saveJob" type="button">Сохранить в «Мои отклики»</button></div>
+      </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>`;
+    }else if(external!=='#'){
+      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a>${gsz?`<a class="button button-outline" href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer">Поиск на rework.by ↗</a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Отклик подаётся на сайте источника — мы не передаём твои данные третьим лицам.</span></div>`;
+    }else{
+      tail=`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
+    }
+    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p>${reqs.length?`<h3>Что важно для участия</h3><ul>${reqs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${gszNote}${reworkNote}${sourceNote}${closedNote}${tail}`, 'vacancy-modal');
     const save=()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast(j.sourceUrl?'Вакансия сохранена в «Мои отклики»':'Вакансия добавлена в «Мои отклики»');};
     $('#applyJob')?.addEventListener('click',save);
     $('#saveJob')?.addEventListener('click',save);
+    const rf=$('#responseForm');
+    rf?.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const status=$('#responseStatus'), btn=rf.querySelector('[type=submit]'), fd=new FormData(rf);
+      const body={vacancyId:rf.dataset.vacancy||j.id, name:String(fd.get('name')||'').trim(), telegram:String(fd.get('telegram')||'').trim(), message:String(fd.get('message')||'').trim(), consent:fd.get('consent')?'on':'', website:String(fd.get('website')||'')};
+      const show=(text,cls)=>{if(!status)return;status.hidden=false;status.className='response-status '+(cls||'');status.textContent=text;};
+      if(!body.consent){show('Нужно согласие на передачу контакта организации.','is-error');return;}
+      if(btn)btn.disabled=true; if(status)status.hidden=true;
+      try{
+        const r=await fetch('api/responses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(d.error||'Не удалось отправить отклик');
+        rf.reset(); rf.hidden=true;
+        show(d.delivered?'Отклик отправлен! Организация уже получила его в Telegram и напишет тебе в @username.':'Отклик сохранён и отправлен организации. Она свяжется с тобой в Telegram — обычно в течение пары дней.','is-success');
+        toast('Отклик отправлен организации');
+      }catch(err){
+        show(err instanceof TypeError||/Unexpected|JSON/.test(err.message)?'Сервер недоступен. Попробуй позже.':err.message,'is-error');
+      }finally{if(btn)btn.disabled=false;}
+    });
   }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(b)openJob(b.dataset.job);});
   // Статус сохранённого отклика: вакансия ещё открыта, закрыта или уже удалена из каталога.
@@ -412,14 +463,32 @@
   // Theme persistence.
   const theme=$('#themeToggle');const savedTheme=localStorage.getItem('prostartTheme');if(savedTheme==='dark')document.documentElement.dataset.theme='dark';theme?.addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';if(!dark)delete document.documentElement.dataset.theme;localStorage.setItem('prostartTheme',dark?'dark':'light');});
   // Форма организации: заявка уходит на сервер и ждёт проверки модератора в админ-панели.
-  const form=$('#opportunityForm');
+  const form=$('#opportunityForm'), partnerResult=$('#partnerSubmitResult');
+  $('#partnerBotCopy')?.addEventListener('click',async()=>{
+    const link=$('#partnerBotLink')?.getAttribute('href')||'';
+    if(!link||link==='#')return;
+    try{await navigator.clipboard.writeText(link);toast('Ссылка скопирована');}
+    catch{toast('Не удалось скопировать — выдели ссылку вручную');}
+  });
   form?.addEventListener('submit',async e=>{
     e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn)btn.disabled=true;
+    if(partnerResult)partnerResult.hidden=true;
     try{
       const r=await fetch('api/submissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(d.error||'Не удалось отправить заявку');
       form.reset();toast('Спасибо! Предложение отправлено на проверку модератору.');
+      // Ссылка на бота с токеном заявки: открыв её, организация подключает свой чат к откликам.
+      const link=safeHref(d.replyLink||'');
+      if(partnerResult&&link!=='#'){
+        const a=$('#partnerBotLink'), text=$('#partnerBotLinkText'), prof=$('#partnerBotProfile');
+        if(a)a.href=link;
+        if(text)text.textContent=link;
+        const m=/^https:\/\/t\.me\/([A-Za-z0-9_]+)\?/.exec(link);
+        if(m&&prof){prof.textContent='@'+m[1];prof.href='https://t.me/'+m[1];}
+        partnerResult.hidden=false;
+        partnerResult.scrollIntoView({behavior:'smooth',block:'nearest'});
+      }
     }catch(err){toast(err instanceof TypeError||/Unexpected|JSON/.test(err.message)?'Сервер недоступен. Попробуй позже.':err.message);}
     finally{if(btn)btn.disabled=false;}
   });
