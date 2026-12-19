@@ -652,6 +652,8 @@ body { font-size: 17px; }
 .response-status[hidden] { display:none; }
 .response-status.is-error { border-left:3px solid var(--red); color:var(--red); }
 .response-status.is-success { border-left:3px solid var(--green); color:var(--ink); }
+.modal-bot-note { margin:14px 0 0; }
+.modal-bot-note a { color:var(--green); font-weight:800; }
 .csv-tools-row { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:13px; }
 .text-button-danger { color:var(--red); }
 .moderation-row { grid-template-columns:minmax(0,1fr) minmax(230px,300px); align-items:start; }

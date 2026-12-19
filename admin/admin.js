@@ -140,6 +140,23 @@
     panel.append(h('div', { class: 'head' }, h('div', {}, h('div', { class: 'kicker' }, 'МОДЕРАЦИЯ'), h('h2', {}, 'Заявки от организаций'), h('p', { class: 'muted' }, 'Одобренные предложения сразу появляются в каталоге на главной странице.'))));
     panel.append(h('div', { class: 'chips' }, [['pending', 'Ожидают'], ['approved', 'Опубликованы'], ['rejected', 'Отклонены'], ['all', 'Все']].map(([k, l]) =>
       h('button', { class: 'chip' + (subFilter === k ? ' active' : ''), type: 'button', onclick: () => { subFilter = k; render(); } }, `${l} · ${k === 'all' ? all.length : counts[k]}`))));
+    const externalResponses = ((state && state.responses) || []).filter(r => r && !r.submissionId && r.vacancyId);
+    if (externalResponses.length) {
+      const shown = externalResponses.slice(0, 50);
+      panel.append(h('article', { class: 'card' },
+        h('div', { class: 'meta' }, h('span', { class: 'tag approved' }, 'ОТКЛИКИ НА ВНЕШНИЕ ВАКАНСИИ'), h('span', {}, `через бота · ${externalResponses.length}`)),
+        h('h3', {}, 'Передать работодателю: отклики на вакансии ГСЗ и других источников'),
+        h('p', { class: 'muted' }, 'Подросток откликнулся через Telegram-бота. Имя, @username и сообщение сохранены — передай отклик работодателю и напиши подростку в Telegram.'),
+        h('div', { class: 'response-box' }, h('ul', { class: 'response-list' }, shown.map(r => {
+          const src = /^https?:\/\//i.test(r.gszUrl || r.sourceUrl || '') ? (r.gszUrl || r.sourceUrl) : '';
+          return h('li', {},
+            h('div', { class: 'response-who' }, h('b', {}, r.name), ' · ', h('a', { href: 'https://t.me/' + r.telegram, target: '_blank', rel: 'noopener noreferrer' }, '@' + r.telegram), ' · ', h('span', { class: 'muted' }, fmtDate(r.createdAt))),
+            h('p', {}, h('b', {}, r.vacancyTitle || r.title || 'Вакансия'), r.employer ? ' — ' + r.employer : '', r.city ? ' · ' + r.city : '', r.sourceName ? ' (' + r.sourceName + ')' : ''),
+            h('p', {}, r.message),
+            src ? h('p', {}, h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Открыть вакансию на сайте источника ↗')) : null);
+        }), externalResponses.length > shown.length ? h('li', { class: 'muted' }, `…и ещё ${externalResponses.length - shown.length} более ранних`) : null))
+      ));
+    }
     const list = all.filter(s => subFilter === 'all' || s.status === subFilter);
     if (!list.length) return panel.append(h('div', { class: 'empty' }, 'Здесь пока пусто.'));
     list.forEach(s => panel.append(subCard(s)));

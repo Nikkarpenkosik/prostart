@@ -56,6 +56,7 @@ const srcStart = source.indexOf('  function sourceRef(j){');
 const srcEnd = source.indexOf('  const icons = {', srcStart);
 assert.ok(srcStart >= 0 && srcEnd > srcStart, 'В app.js должна быть функция ссылки на источник');
 const srcCtx = {
+  tgBotUsername: 'prostartbrsmbot',
   esc: context.esc,
   safeHref: value => /^https?:\/\//i.test(value || '') ? value : '#'
 };
@@ -66,8 +67,22 @@ assert.equal(gszRef, '<a href="https://gsz.gov.by/registration/vacancy/abc/" tar
 assert.equal(srcCtx.sourceRef({ title: 'Заявка организации', sourceName: 'Заявка организации' }), 'Заявка организации', 'У заявки организации без URL нет ссылки-обманки');
 assert.doesNotMatch(srcCtx.sourceRef({ title: 'x', sourceName: 'evil', sourceUrl: 'javascript:alert(1)' }), /javascript:/, 'Опасная ссылка не попадает в разметку');
 assert.doesNotMatch(source, /reworkSearchUrl|rework\.by\/vakansii/, 'На сайте нет запасных ссылок на rework.by');
-assert.match(source, /Откликнуться на \$\{esc\(j\.sourceName\|\|'сайте источника'\)\}/, 'У внешней вакансии кнопка ведёт на сайт источника с подписью «Откликнуться на …»');
+assert.match(source, /Откликнуться на \$\{sourceLabel\} <span>↗<\/span>/, 'У внешней вакансии кнопка ведёт на сайт источника с подписью «Откликнуться на …»');
 assert.match(source, /«Сохранить» просто добавит карточку в «Мои отклики»/, 'Есть пояснение, что «Сохранить» не отправляет отклик');
+
+/* Отклик через Telegram-бота: deep-link ?start=v_<id> для внешних вакансий и заявок организаций. */
+assert.equal(typeof srcCtx.botStartUrl, 'function', 'В app.js должна быть функция ссылки на бота');
+assert.equal(srcCtx.botStartUrl({ id: 'gsz-6f49a3fc-ded8-4dc8-8743-d0fed606bd92' }), 'https://t.me/prostartbrsmbot?start=v_gsz-6f49a3fc-ded8-4dc8-8743-d0fed606bd92', 'Внешняя вакансия ведёт в бота по её id');
+assert.equal(srcCtx.botStartUrl({ id: 'sub-0123456789abcdef' }), 'https://t.me/prostartbrsmbot?start=v_sub-0123456789abcdef', 'Заявка организации ведёт в бота по её id');
+assert.equal(srcCtx.botStartUrl({ id: 'плохой id' }), '', 'Некорректный id не попадает в ссылку бота');
+assert.ok(srcCtx.botStartUrl({ id: 'gsz-1' }).length <= 'https://t.me/'.length + 32 + '?start=v_'.length + 46, 'start-параметр Telegram укладывается в лимит 64 символа');
+srcCtx.tgBotUsername = 'other_bot';
+assert.match(srcCtx.botStartUrl({ id: 'gsz-1' }), /^https:\/\/t\.me\/other_bot\?start=v_gsz-1$/, 'Имя бота берётся из публичного API');
+srcCtx.tgBotUsername = 'плохое имя';
+assert.match(srcCtx.botStartUrl({ id: 'gsz-1' }), /^https:\/\/t\.me\/prostartbrsmbot\?start=v_gsz-1$/, 'Некорректное имя бота заменяется запасным');
+assert.match(source, /Удобнее в Telegram\? <a href="\$\{esc\(botUrl\)\}"/, 'У вакансии организации рядом с формой есть ссылка на бота');
+assert.match(source, /href="\$\{esc\(botUrl\)\}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗<\/span><\/a>/, 'В окне внешней вакансии есть кнопка «Откликнуться через бота»');
+assert.match(source, /отклик сохранится у нас и уйдёт куратору/, 'В окне внешней вакансии поясняется роль куратора');
 
 /* Формы и разметка нового потока откликов через Telegram. */
 const pageHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -82,4 +97,6 @@ assert.match(source, /name="consent"/, 'Форма отклика содержи
 assert.match(adminJs, /state\.responses/, 'Админка выводит отклики подростков');
 assert.match(adminJs, /s\.replyToken/, 'Админка показывает ссылку подключения бота');
 assert.match(adminJs, /s\.telegram/, 'Админка показывает Telegram организации');
+assert.match(adminJs, /externalResponses/, 'Админка показывает отклики на внешние вакансии через бота');
+assert.match(adminJs, /r\.vacancyTitle \|\| r\.title/, 'У отклика через бота видно название вакансии');
 console.log('PASS: безопасный вывод источников, волонтёров и актуальных наборов');

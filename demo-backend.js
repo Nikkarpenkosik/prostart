@@ -74,7 +74,7 @@
 
   async function handle(method, route, b) {
     let m0;
-    if (route === 'public' && method === 'GET') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, vacancies: db.submissions.filter(s => s.status === 'approved').map(pubVacancy) };
+    if (route === 'public' && method === 'GET') return { gallery: db.gallery, volunteers: db.volunteers, documents: db.documents, vacancies: db.submissions.filter(s => s.status === 'approved').map(pubVacancy), botUsername: DEMO_BOT };
     if (route === 'ai/explain' && method === 'POST') {
       const title = str(b.title, 100, 'Название', 1), key = aiKey(title), hit = (db.explanations || []).find(x => x.key === key);
       if (hit) return { text: hit.text, source: hit.source };

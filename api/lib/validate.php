@@ -111,6 +111,7 @@ function public_payload(): array {
         'volunteers' => array_values($db['volunteers']),
         'volunteerCampaigns' => array_values($db['volunteerCampaigns']),
         'vacancies' => $vacancies,
+        'botUsername' => TG_BOT_USERNAME,
     ];
 }
 

@@ -77,6 +77,71 @@ function orgResponses(chatId) {
   return { linked, list: db.responses.filter(r => r && ids.has(r.submissionId)) };
 }
 
+/* Каталог внешних вакансий (data/vacancies.js) и отклики через бота: /start v_<id>. */
+function feedItems() {
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'data', 'vacancies.js'), 'utf8');
+    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+    if (a < 0 || b <= a) return [];
+    const data = JSON.parse(raw.slice(a, b + 1));
+    return Array.isArray(data.items) ? data.items : [];
+  } catch { return []; }
+}
+function resolveVacancy(id) {
+  const key = String(id || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,46}$/.test(key)) return null;
+  const m = /^sub-([a-z0-9]+)$/.exec(key);
+  if (m) {
+    const s = db.submissions.find(x => x && x.id === m[1]);
+    if (!s || s.status !== 'approved') return null;
+    return { kind: 'org', id: 'sub-' + s.id, submissionId: s.id, title: s.title || '', employer: s.employer || '', city: s.city || '', sourceName: 'Заявка организации', sourceUrl: '', gszUrl: s.gszUrl || '' };
+  }
+  const v = feedItems().find(x => x && String(x.id) === key);
+  if (!v) return null;
+  const status = String(v.status ?? 'open');
+  if (status !== '' && status !== 'open') return null;
+  if (v.validUntil) { const t = Date.parse(v.validUntil); if (Number.isFinite(t) && t < Date.now()) return null; }
+  return { kind: 'external', id: key, submissionId: '', title: String(v.title || ''), employer: String(v.employer || ''), city: String(v.city || ''), sourceName: String(v.sourceName || ''), sourceUrl: String(v.sourceUrl || ''), gszUrl: String(v.gszUrl || '') };
+}
+async function saveBotResponse(vacancy, draft) {
+  const item = {
+    id: newId(), submissionId: vacancy.kind === 'org' ? String(vacancy.submissionId) : '',
+    vacancyId: String(vacancy.id), vacancyTitle: String(vacancy.title || ''), employer: String(vacancy.employer || ''), city: String(vacancy.city || ''),
+    sourceName: String(vacancy.sourceName || ''), sourceUrl: String(vacancy.sourceUrl || ''), gszUrl: String(vacancy.gszUrl || ''),
+    kind: vacancy.kind, name: String(draft.name || ''), telegram: String(draft.telegram || ''), message: String(draft.message || ''),
+    channel: 'telegram-bot', consent: true, createdAt: new Date().toISOString()
+  };
+  let sub = null;
+  if (vacancy.kind === 'org') {
+    sub = db.submissions.find(x => x && x.id === vacancy.submissionId);
+    if (!sub || sub.status !== 'approved') throw Object.assign(new Error('Вакансия не найдена или снята с публикации'), { status: 404 });
+  }
+  db.responses = Array.isArray(db.responses) ? db.responses : [];
+  db.responses.unshift(item);
+  if (db.responses.length > 5000) db.responses.length = 5000;
+  save();
+  const text = `📬 Новый отклик на «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}`;
+  let delivered = false;
+  if (vacancy.kind === 'org') {
+    if (sub && sub.chatId && typeof tg.send === 'function') {
+      try { const sent = await tg.send(sub.chatId, text); delivered = !!(sent && sent.ok); } catch { /* не доставлено — уведомим модератора */ }
+    }
+    if (!delivered) await tg.notifyModerator(`${text}\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: ${replyLinkFor(sub)}`);
+  } else {
+    const src = item.gszUrl || item.sourceUrl;
+    const linkLine = src ? `\n\nВакансия: ${src}` : '';
+    await tg.notifyModerator(`📥 Отклик через бота на внешнюю вакансию «${vacancy.title}» (${item.sourceName})\n${vacancy.employer} · ${vacancy.city}${linkLine}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}\nПередай отклик работодателю и напиши подростку в Telegram.`);
+  }
+  return { delivered, kind: vacancy.kind };
+}
+function latestResponses(limit = 5) {
+  const list = Array.isArray(db.responses) ? db.responses : [];
+  return list.slice(0, limit).map(r => {
+    const sub = r && r.submissionId ? db.submissions.find(s => s && s.id === r.submissionId) : null;
+    return sub ? { ...r, vacancyTitle: r.vacancyTitle || sub.title || '', employer: r.employer || sub.employer || '' } : r;
+  });
+}
+
 /* ---------- первый запуск: создаём администратора со случайным паролем ---------- */
 (function ensureAdmin() {
   const users = loadUsers();
@@ -260,7 +325,7 @@ function publicVacancy(s) {
     internal: true, acceptsResponses: true, sourceName: 'Заявка организации'
   };
 }
-const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy) });
+const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy), botUsername: TG_BOT_USERNAME });
 
 /* ---------- API ---------- */
 function sameOrigin(req) { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } }
@@ -567,6 +632,9 @@ server.listen(PORT, HOST, () => {
     getPendingCount: () => db.submissions.filter(x => x.status === 'pending').length,
     getLatest: () => db.submissions.filter(x => x.status === 'approved').slice(0, 5),
     linkChat: linkOrgChat,
-    getResponses: orgResponses
+    getResponses: orgResponses,
+    resolveVacancy,
+    saveBotResponse,
+    getLatestResponses: latestResponses
   });
 });

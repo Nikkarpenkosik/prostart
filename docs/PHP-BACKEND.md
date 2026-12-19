@@ -57,7 +57,7 @@ location ~ /\.(?!well-known) { deny all; }
 1. Загрузи файлы проекта в корень сайта (или подпапку — маршруты это учитывают) по FTP/через файловый менеджер. Не забудь `.htaccess` (он скрытый) и папку `api/`.
 2. Проверь, что в корне есть `.env` (образец — `.env.example`). Заполни:
    - `SITE_URL=https://твой-домен` (без слэша в конце);
-   - `TG_TOKEN`, `TG_MODERATOR_USERNAME` — для Telegram-бота;
+   - `TG_TOKEN`, `TG_MODERATOR_USERNAME`, при необходимости `TG_BOT_USERNAME` — для Telegram-бота;
    - `DEEPSEEK_API_KEY` (и при необходимости `DEEPSEEK_MODEL`) — для ИИ;
    - `COOKIE_SECURE=1`, если сайт работает по HTTPS.
    На хостинге без SSH `.env` можно создать через файловый менеджер. Файл закрыт от веба правилами `.htaccess`; не клади его в публичный git.
@@ -68,6 +68,7 @@ location ~ /\.(?!well-known) { deny all; }
 5. Открой сайт и админку: `https://твой-домен/` и `https://твой-домен/admin/`. Если главная показывает контент, а админка пускает по паролю — всё работает.
 6. Telegram-бот (если нужен): в `.env` должны быть `TG_TOKEN`, `TG_MODERATOR_USERNAME`, публичный `SITE_URL` с `https://`. Затем один раз выполни `php api/cli/tg-setup.php` (с SSH) — он вызовет `setWebhook` с адресом `https://твой-домен/api/tg/webhook` и секретным заголовком. Проверить: `php api/cli/tg-setup.php --info`. Если раньше бот работал через Node-версию (`server.js`) — останови её, иначе Telegram вернёт конфликт. Напиши боту `/start` (подписчик) и `/start` с аккаунта модератора (привязка уведомлений), затем `/pending`, `/latest`.
    Без SSH webhook можно установить вручную: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://твой-домен/api/tg/webhook&secret_token=<секрет>&allowed_updates=["message"]`, где секрет — значение `TG_WEBHOOK_SECRET` из `.env` (если не задан — первые 32 символа `sha256("prostart-webhook|" + TG_TOKEN)`; проще задать `TG_WEBHOOK_SECRET` вручную).
+   Отклики через бота на PHP работают через тот же webhook: ссылка из окна вакансии `https://t.me/<TG_BOT_USERNAME>?start=v_<id>` открывает пошаговый диалог (имя → `@username` → сообщение → «да»/«нет»). Черновики хранятся в `server-data/tg-bot.json` → `drafts` (до 30 минут), `/cancel` отменяет отклик. Отклик на заявку организации (`sub-…`) сохраняется в `server-data/db.json` → `responses` и уходит в подключённый чат организации; отклик на внешнюю вакансию (`gsz-…` из `data/vacancies.js`) сохраняется туда же и приходит модератору/куратору со ссылкой на первоисточник. В чате модератора `/responses` показывает последние 5 откликов, включая внешние. Без `TG_TOKEN` сообщения не отправляются в Telegram, но отклики и черновики сохраняются.
 7. ИИ-помощник: после заполнения `DEEPSEEK_API_KEY` в админке `GET /api/admin/state` вернёт `aiEnabled: true`, кнопка «Спросить у ИИ» начнёт отвечать.
 
 ## Локальный запуск
@@ -104,7 +105,7 @@ php -S 127.0.0.1:3000 router.php      # или: npm run serve:php
 |---|---|---|
 | `server-data/db.json` | Контент сайта, заявки, пояснения ИИ | да (стартовый), изменения на сервере — только на сервере |
 | `server-data/users.json` | Администраторы (хэши паролей `password_hash`) | нет |
-| `server-data/tg-bot.json` | chat_id модератора, подписчики | нет |
+| `server-data/tg-bot.json` | chat_id модератора, подписчики рассылки, черновики откликов `drafts` | нет |
 | `server-data/sessions/` | Файлы сессий админки (имя = sha256 токена) | нет |
 | `server-data/rate.json` | Счётчики лимитов запросов | нет |
 | `server-data/ai-state.json` | Суточный счётчик запросов к ИИ | нет |

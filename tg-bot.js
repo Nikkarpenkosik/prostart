@@ -1,19 +1,43 @@
 'use strict';
 /* ПРОСТАРТ — Telegram-бот @prostartbrsmbot.
    Работает внутри node server.js через long polling: отдельный хостинг и публичный IP не нужны.
-   - Модератор (username из TG_MODERATOR_USERNAME): уведомления о новых заявках и решениях.
-   - Пользователи: /start — подписка на новые вакансии и контент, /latest — последние вакансии, /stop — отписка. */
+   - Модератор (username из TG_MODERATOR_USERNAME): уведомления о новых заявках, решениях и откликах на внешние вакансии.
+   - Организации: /start r_<токен> — подключение чата к заявке, /responses — отклики по ней.
+   - Пользователи: /start — подписка на новости, /latest — последние вакансии, /stop — отписка.
+   - Отклики в боте: /start v_<id> — пошаговый отклик (имя → @username → сообщение → «да»),
+     /cancel — отмена. Черновик хранится в tg-bot.json → drafts. */
 const https = require('https'), fs = require('fs'), path = require('path');
 
 const TOKEN = process.env.TG_TOKEN || '';
 const MODERATOR_USERNAME = (process.env.TG_MODERATOR_USERNAME || '').replace(/^@/, '').toLowerCase();
 const SITE_URL = (process.env.SITE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const STATE_FILE = path.join(__dirname, 'server-data', 'tg-bot.json');
+const DRAFT_TTL_MS = 30 * 60 * 1000;
 
-let state = { moderatorChatId: null, subscribers: [] };
-try { state = Object.assign(state, JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))); } catch { /* первый запуск */ }
+let state = { moderatorChatId: null, subscribers: [], drafts: {} };
+try {
+  const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+  if (saved && typeof saved === 'object') {
+    state.moderatorChatId = saved.moderatorChatId ?? null;
+    if (Array.isArray(saved.subscribers)) state.subscribers = saved.subscribers;
+    if (saved.drafts && typeof saved.drafts === 'object' && !Array.isArray(saved.drafts)) state.drafts = saved.drafts;
+  }
+} catch { /* первый запуск */ }
 function saveState() {
-  try { fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(state, null, 2)); fs.renameSync(STATE_FILE + '.tmp', STATE_FILE); } catch (e) { console.error('[tg] не удалось сохранить состояние:', e.message); }
+  try {
+    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+    fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(state, null, 2));
+    fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
+  } catch (e) { console.error('[tg] не удалось сохранить состояние:', e.message); }
+}
+function setDraft(chatId, draft) { state.drafts[String(chatId)] = draft; saveState(); }
+function clearDraft(chatId) {
+  const k = String(chatId);
+  if (Object.prototype.hasOwnProperty.call(state.drafts, k)) { delete state.drafts[k]; saveState(); }
+}
+function draftIsFresh(draft) {
+  const started = Date.parse(draft && draft.startedAt || '');
+  return !Number.isFinite(started) || Date.now() - started <= DRAFT_TTL_MS;
 }
 
 function callApi(method, payload) {
@@ -46,67 +70,178 @@ async function broadcast(text) {
   }
 }
 
-const userHelp = 'Привет! Я бот проекта ПРОСТАРТ ✨\n\nТы подписан(а) на новости: буду присылать новые вакансии, отряды и фото с сайта.\n\nКоманды:\n/latest — последние опубликованные вакансии\n/stop — отписаться от рассылки\n/help — эта справка';
-const moderatorHelp = 'Режим модератора включён ✅\n\nСюда будут приходить новые заявки от организаций и уведомления о решениях.\nМодерация: ' + SITE_URL + '/admin/\n\nКоманды:\n/pending — сколько заявок ждёт проверки\n/help — эта справка';
-const isModerator = u => MODERATOR_USERNAME && (u.from.username || '').toLowerCase() === MODERATOR_USERNAME;
+const userHelp = 'Привет! Я бот проекта ПРОСТАРТ ✨\n\nТы подписан(а) на новости: буду присылать новые вакансии, отряды и фото с сайта.\n\nКоманды:\n/latest — последние опубликованные вакансии\n/stop — отписаться от рассылки\n/help — эта справка\n\nОткликнуться на вакансию можно кнопкой «Откликнуться через бота» в её окне на сайте.';
+const moderatorHelp = 'Режим модератора включён ✅\n\nСюда будут приходить новые заявки от организаций, уведомления о решениях и отклики на внешние вакансии (ГСЗ).\nМодерация: ' + SITE_URL + '/admin/\n\nКоманды:\n/pending — сколько заявок ждёт проверки\n/responses — последние 5 откликов\n/help — эта справка';
+const isModerator = u => MODERATOR_USERNAME && ((u && u.from && u.from.username) || '').toLowerCase() === MODERATOR_USERNAME;
+
+function responseLine(r) {
+  const title = r.vacancyTitle || '', employer = r.employer || '';
+  const head = title ? `«${title}»${employer ? ' — ' + employer : ''}\n` : '';
+  const mark = r.kind === 'external' ? ' · внешняя (передать работодателю)' : '';
+  return `👤 ${r.name} · @${r.telegram}${mark}\n${head}${r.message}\nНаписать: https://t.me/${r.telegram}`;
+}
+
+async function handleDraftMessage(chatId, text, draft, from, hooks, sendMsg) {
+  const vacancy = typeof hooks.resolveVacancy === 'function' ? await hooks.resolveVacancy(String(draft.vacancyId || '')) : null;
+  if (!vacancy) {
+    clearDraft(chatId);
+    return sendMsg(chatId, 'Вакансия больше неактуальна — отклик не отправлен. Выбери другую в каталоге: ' + SITE_URL + '/#home');
+  }
+  const low = text.toLowerCase();
+  if (low === 'отмена' || low === 'cancel') {
+    clearDraft(chatId);
+    return sendMsg(chatId, 'Хорошо, отклик отменён. Выбрать другую вакансию: ' + SITE_URL + '/#home');
+  }
+  const step = draft.step || 'name';
+  if (step === 'name') {
+    const name = text.replace(/\s+/g, ' ').trim();
+    if (name.length < 2 || name.length > 60) return sendMsg(chatId, 'Имя должно быть от 2 до 60 символов. Напиши, как к тебе обращаться:');
+    draft.name = name; draft.step = 'telegram'; setDraft(chatId, draft);
+    const self = from.username ? ` Можно написать «да» — подставим @${from.username}.` : '';
+    return sendMsg(chatId, `Шаг 2 из 4. Твой Telegram (@username) — туда напишет организация или куратор.${self}\nНапиши username без @ (4–32 латинские буквы, цифры или _).`);
+  }
+  if (step === 'telegram') {
+    const useSelf = ['да', 'yes', 'ok'].includes(low) && from.username;
+    const tg = useSelf ? String(from.username) : text.replace(/^@+/, '');
+    if (!/^[A-Za-z0-9_]{4,32}$/.test(tg)) return sendMsg(chatId, 'Не похоже на username Telegram. Пример: @ivan_teens (4–32 латинские буквы, цифры или _). Напиши ещё раз:');
+    draft.telegram = tg; draft.step = 'message'; setDraft(chatId, draft);
+    return sendMsg(chatId, 'Шаг 3 из 4. Сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).');
+  }
+  if (step === 'message') {
+    const message = text.replace(/\r\n/g, '\n').trim();
+    if (message.length < 5 || message.length > 800) return sendMsg(chatId, 'Сообщение должно быть от 5 до 800 символов. Напиши чуть подробнее:');
+    draft.message = message; draft.step = 'confirm'; setDraft(chatId, draft);
+    const where = vacancy.kind === 'org'
+      ? `Отклик получит организация «${vacancy.employer}» в Telegram.`
+      : `Вакансия внешняя (сайт ${vacancy.sourceName || 'источника'}) — отклик получит куратор ПРОСТАРТ и передаст работодателю.`;
+    return sendMsg(chatId, `Шаг 4 из 4. Проверь отклик:\n\nВакансия: «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\nИмя: ${draft.name}\nTelegram: @${draft.telegram}\nСообщение: ${draft.message}\n\n${where}\nОтправляем? Напиши «да» или «нет».`);
+  }
+  if (step === 'confirm') {
+    if (['нет', 'no', 'отмена', 'cancel', '-'].includes(low)) {
+      clearDraft(chatId);
+      return sendMsg(chatId, 'Хорошо, отклик не отправлен. Выбрать другую вакансию: ' + SITE_URL + '/#home');
+    }
+    if (!['да', 'yes', 'ok', '+', 'отправить', 'отправляй', 'согласен', 'согласна'].includes(low)) {
+      return sendMsg(chatId, 'Напиши «да», чтобы отправить отклик, или «нет», чтобы отменить.');
+    }
+    let res;
+    try {
+      if (typeof hooks.saveBotResponse !== 'function') throw new Error('Сохранение отклика недоступно');
+      res = await hooks.saveBotResponse(vacancy, draft);
+    } catch (e) {
+      clearDraft(chatId);
+      if (e && e.status === 404) return sendMsg(chatId, 'Вакансия уже снята с публикации — отклик не отправлен.');
+      throw e;
+    }
+    clearDraft(chatId);
+    if (res.kind === 'org' && res.delivered) {
+      return sendMsg(chatId, `✅ Отклик отправлен организации «${vacancy.employer}». Она напишет тебе в Telegram @${draft.telegram}.`);
+    }
+    if (res.kind === 'org') {
+      return sendMsg(chatId, `✅ Отклик сохранён. Организация пока не получила его в Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram @${draft.telegram}.`);
+    }
+    return sendMsg(chatId, `✅ Отклик сохранён и передан куратору ПРОСТАРТ. Он передаст его работодателю (сайт ${vacancy.sourceName}) и напишет тебе в Telegram @${draft.telegram}, если понадобится уточнить детали.`);
+  }
+  clearDraft(chatId);
+  return sendMsg(chatId, 'Что-то пошло не так. Начни заново: открой вакансию на сайте и нажми «Откликнуться через бота».');
+}
 
 async function handleMessage(msg, getPendingCount, getLatest, hooks = {}) {
   const chatId = msg.chat.id, text = (msg.text || '').trim();
-  if (!text.startsWith('/')) return;
+  if (chatId == null || !text) return;
+  const from = msg.from && typeof msg.from === 'object' ? msg.from : {};
+  const sendMsg = typeof hooks.send === 'function' ? hooks.send : send;
+
+  if (!text.startsWith('/')) {
+    const draft = state.drafts[String(chatId)];
+    if (!draft) return;
+    if (!draftIsFresh(draft)) {
+      clearDraft(chatId);
+      return sendMsg(chatId, 'Черновик отклика устарел. Открой вакансию на сайте и нажми «Откликнуться через бота» заново.');
+    }
+    return handleDraftMessage(chatId, text, draft, from, hooks, sendMsg);
+  }
   const parts = text.split(/\s+/);
   const cmd = parts[0].split('@')[0].toLowerCase();
   const arg = parts[1] || '';
   if (cmd === '/start') {
+    // Отклик через бота: https://t.me/<bot>?start=v_<id> (заявка организации или внешняя вакансия из фида).
+    if (arg.startsWith('v_')) {
+      const vacancy = typeof hooks.resolveVacancy === 'function' ? await hooks.resolveVacancy(arg.slice(2)) : null;
+      if (!vacancy) {
+        clearDraft(chatId);
+        return sendMsg(chatId, 'Вакансия не найдена или уже снята с публикации. Открой актуальную в каталоге: ' + SITE_URL + '/#home');
+      }
+      setDraft(chatId, { vacancyId: vacancy.id, kind: vacancy.kind, step: 'name', name: '', telegram: '', message: '', startedAt: new Date().toISOString() });
+      const where = vacancy.kind === 'org'
+        ? `Отклик уйдёт в Telegram организации «${vacancy.employer}» после подтверждения.`
+        : `Это внешняя вакансия с сайта ${vacancy.sourceName || 'источника'}. Отклик сохранится в ПРОСТАРТ и уйдёт куратору — он передаст его работодателю.`;
+      return sendMsg(chatId, `📝 Отклик на «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\n\n${where}\n\nШаг 1 из 4. Как тебя зовут? Напиши имя (от 2 до 60 символов).\nОтменить: /cancel`);
+    }
+    clearDraft(chatId);
     // Подключение чата организации к заявке: https://t.me/<bot>?start=r_<token>.
     if (arg.startsWith('r_')) {
       const token = arg.slice(2);
-      const res = hooks.linkChat && /^[a-f0-9]{16}$/.test(token) ? hooks.linkChat(token, chatId, (msg.from && msg.from.username) || '') : { result: 'missing' };
-      if (res.result === 'missing') return send(chatId, 'Ссылка для подключения недействительна или устарела. Попроси у модератора новую.');
-      if (res.result === 'conflict') return send(chatId, 'Эта вакансия уже подключена к другому чату. Если это ошибка — напиши модератору.');
+      const res = hooks.linkChat && /^[a-f0-9]{16}$/.test(token) ? hooks.linkChat(token, chatId, from.username || '') : { result: 'missing' };
+      if (res.result === 'missing') return sendMsg(chatId, 'Ссылка для подключения недействительна или устарела. Попроси у модератора новую.');
+      if (res.result === 'conflict') return sendMsg(chatId, 'Эта вакансия уже подключена к другому чату. Если это ошибка — напиши модератору.');
       const sub = res.sub || {};
       const tail = sub.status === 'approved' ? '' : '\n\n⏳ Заявка ещё на проверке — отклики начнут приходить после публикации.';
-      return send(chatId, `✅ Чат подключён к вакансии «${sub.title}».\nСюда будут приходить отклики подростков: имя, @username и сообщение — сможешь ответить им в Telegram.\n\nКоманды:\n/responses — последние отклики\n/help — справка${tail}`);
+      return sendMsg(chatId, `✅ Чат подключён к вакансии «${sub.title}».\nСюда будут приходить отклики подростков: имя, @username и сообщение — сможешь ответить им в Telegram.\n\nКоманды:\n/responses — последние отклики\n/help — справка${tail}`);
     }
     if (isModerator(msg)) {
       state.moderatorChatId = chatId; saveState();
-      return send(chatId, moderatorHelp);
+      return sendMsg(chatId, moderatorHelp);
     }
-    if (!state.subscribers.some(x => x.chatId === chatId)) {
-      state.subscribers.push({ chatId, username: msg.from.username || '', since: new Date().toISOString() });
+    if (!state.subscribers.some(x => String(x.chatId) === String(chatId))) {
+      state.subscribers.push({ chatId, username: from.username || '', since: new Date().toISOString() });
       saveState();
     }
-    return send(chatId, userHelp);
+    return sendMsg(chatId, userHelp);
+  }
+  if (cmd === '/cancel') {
+    if (Object.prototype.hasOwnProperty.call(state.drafts, String(chatId))) {
+      clearDraft(chatId);
+      return sendMsg(chatId, 'Отклик отменён. Выбрать вакансию: ' + SITE_URL + '/#home');
+    }
+    return sendMsg(chatId, 'Сейчас нет начатого отклика. Открой вакансию на сайте и нажми «Откликнуться через бота».');
   }
   if (cmd === '/responses') {
-    const data = hooks.getResponses ? hooks.getResponses(chatId) : { linked: [], list: [] };
-    if (!data.linked.length) return send(chatId, 'Этот чат пока не подключён ни к одной вакансии. Открой ссылку от модератора.');
+    const data = hooks.getResponses ? await hooks.getResponses(chatId) : { linked: [], list: [] };
+    if (!data.linked.length) {
+      if (isModerator(msg) && typeof hooks.getLatestResponses === 'function') {
+        const latest = (await hooks.getLatestResponses(5)) || [];
+        if (!latest.length) return sendMsg(chatId, 'Откликов пока нет.');
+        return sendMsg(chatId, `Последние отклики (включая внешние вакансии):\n\n${latest.map(responseLine).join('\n\n')}`);
+      }
+      return sendMsg(chatId, 'Этот чат пока не подключён ни к одной вакансии. Открой ссылку от модератора.');
+    }
     const titles = data.linked.map(s => `«${s.title}»`).join(', ');
-    if (!data.list.length) return send(chatId, `Откликов на ${titles} пока нет.`);
+    if (!data.list.length) return sendMsg(chatId, `Откликов на ${titles} пока нет.`);
     const lines = data.list.slice(0, 5).map(r => {
       const sub = data.linked.find(s => s.id === r.submissionId);
-      return `👤 ${r.name} · @${r.telegram}\n«${sub ? sub.title : ''}»\n${r.message}\nНаписать: https://t.me/${r.telegram}`;
+      return `👤 ${r.name} · @${r.telegram}\n«${sub ? sub.title : (r.vacancyTitle || '')}»\n${r.message}\nНаписать: https://t.me/${r.telegram}`;
     });
-    return send(chatId, `Последние отклики на ${titles}:\n\n${lines.join('\n\n')}`);
+    return sendMsg(chatId, `Последние отклики на ${titles}:\n\n${lines.join('\n\n')}`);
   }
-  if (cmd === '/help') return send(chatId, isModerator(msg) ? moderatorHelp : userHelp);
+  if (cmd === '/help') return sendMsg(chatId, isModerator(msg) ? moderatorHelp : userHelp);
   if (cmd === '/stop') {
-    state.subscribers = state.subscribers.filter(x => x.chatId !== chatId); saveState();
-    return send(chatId, 'Рассылка отключена. Чтобы снова подписаться — /start');
+    state.subscribers = state.subscribers.filter(x => String(x.chatId) !== String(chatId)); saveState();
+    return sendMsg(chatId, 'Рассылка отключена. Чтобы снова подписаться — /start');
   }
-  if (cmd === '/pending' && isModerator(msg)) return send(chatId, `Заявок на проверке: ${getPendingCount()}\n${SITE_URL}/admin/`);
+  if (cmd === '/pending' && isModerator(msg)) return sendMsg(chatId, `Заявок на проверке: ${getPendingCount()}\n${SITE_URL}/admin/`);
   if (cmd === '/latest') {
     const list = getLatest();
-    if (!list.length) return send(chatId, 'Опубликованных вакансий пока нет. Как появятся — пришлю новость.');
+    if (!list.length) return sendMsg(chatId, 'Опубликованных вакансий пока нет. Как появятся — пришлю новость.');
     const lines = list.map((v, i) => `${i + 1}. ${v.title} — ${v.employer} (${v.city})${v.pay ? ', ' + v.pay : ''}`);
-    return send(chatId, 'Последние вакансии на сайте:\n\n' + lines.join('\n') + `\n\nВсе предложения: ${SITE_URL}/#home`);
+    return sendMsg(chatId, 'Последние вакансии на сайте:\n\n' + lines.join('\n') + `\n\nВсе предложения: ${SITE_URL}/#home`);
   }
-  return send(chatId, 'Не знаю такую команду. Напиши /help');
+  return sendMsg(chatId, 'Не знаю такую команду. Напиши /help');
 }
 
-/* Запуск long polling. getPendingCount/getLatest/linkChat/getResponses — функции доступа к базе из server.js. */
-function start({ getPendingCount, getLatest, linkChat, getResponses }) {
+/* Запуск long polling. getPendingCount/getLatest/linkChat/getResponses/resolveVacancy/saveBotResponse/getLatestResponses — функции доступа к базе из server.js. */
+function start(hooks = {}) {
   if (!TOKEN) { console.log('Telegram-бот: выключен (нет TG_TOKEN в .env)'); return; }
-  const hooks = { linkChat, getResponses };
   let offset = 0, stopped = false;
   async function poll() {
     while (!stopped) {
@@ -115,7 +250,7 @@ function start({ getPendingCount, getLatest, linkChat, getResponses }) {
         if (!r.ok) throw new Error(r.description || 'getUpdates failed');
         for (const upd of r.result || []) {
           offset = upd.update_id + 1;
-          if (upd.message) await handleMessage(upd.message, getPendingCount, getLatest, hooks).catch(e => console.warn('[tg]', e.message));
+          if (upd.message) await handleMessage(upd.message, hooks.getPendingCount, hooks.getLatest, hooks).catch(e => console.warn('[tg]', e.message));
         }
       } catch (e) {
         console.warn('[tg] polling:', e.message);

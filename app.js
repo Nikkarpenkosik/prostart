@@ -9,6 +9,7 @@
   // обычные вакансии приходят только из снимка фида и от организаций, прошедших модерацию.
   const feed = window.VACANCY_FEED || {};
   const feedJobs = (feed.items || []).filter(Boolean).map(v => ({...v, tag: v.tag || 'Вакансия'}));
+  let tgBotUsername = 'prostartbrsmbot';
   // VACANCY_PURE_START
   // Статусы вакансии: open (по умолчанию), filled, expired, archived. В каталоге — только открытые и не просроченные.
   function effectiveStatus(j, now = Date.now()) {
@@ -62,6 +63,12 @@
     const url = safeHref(j.sourceUrl || '');
     const name = esc(j.sourceName || 'Открытый источник');
     return url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
+  }
+  // Deep-link отклика через Telegram-бота: ?start=v_<id> (заявка организации или внешняя вакансия ГСЗ).
+  function botStartUrl(j){
+    const id=String(j&&j.id||''), name=/^[A-Za-z0-9_]{4,32}$/.test(tgBotUsername)?tgBotUsername:'prostartbrsmbot';
+    if(!/^[A-Za-z0-9_-]{1,46}$/.test(id))return '';
+    return `https://t.me/${name}?start=v_${id}`;
   }
   const icons = {
     helmet:'<path d="M3 15a9 9 0 0 1 18 0v2H3z"/><path d="M12 6v9M3 15h18M7 17v2m10-2v2"/>',
@@ -171,6 +178,7 @@
     const j=allJobs.find(x=>x.id===id); if(!j)return;
     const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j);
     const internal=j.acceptsResponses===true||j.internal===true;
+    const botUrl=botStartUrl(j);
     const reqs=(j.requirements||[]).filter(Boolean);
     const sourceNote=j.sourceName||j.sourceUrl?`<p class="modal-source">Источник: ${sourceRef(j)}${j.validUntil?` · актуально до ${esc(formatDate(j.validUntil))}`:''}${j.publishedAt?` · опубликовано ${esc(formatDate(j.publishedAt))}`:''}</p>`:'';
     const closedText=status==='filled'?'Набор по этой вакансии уже завершён.':'Объявление снято с публикации или срок его актуальности истёк.';
@@ -189,9 +197,10 @@
         <label aria-hidden="true" class="hp">Не заполняй это поле<input autocomplete="off" name="website" tabindex="-1" type="text"/></label>
         <label class="response-consent"><input name="consent" required="" type="checkbox"/> <span>Согласен(на) передать имя и @username этой организации, чтобы она могла ответить на отклик.</span></label>
         <div class="modal-actions"><button class="button button-primary" type="submit">Отправить отклик <span>→</span></button><button class="button button-outline" id="saveJob" type="button">Сохранить в «Мои отклики»</button></div>
-      </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>`;
+      </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>${botUrl?`<p class="modal-note modal-bot-note">Удобнее в Telegram? <a href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота ПРОСТАРТ ↗</a> — бот по шагам спросит имя, @username и сообщение и передаст отклик организации.</p>`:''}`;
     }else if(external!=='#'){
-      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a><button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Откроется вакансия на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
+      const sourceLabel=esc(j.sourceName||'сайте источника');
+      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${sourceLabel} <span>↗</span></a>${botUrl?`<a class="button button-outline" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">${botUrl?`Внешняя вакансия: через бота ПРОСТАРТ отклик сохранится у нас и уйдёт куратору — он передаст его работодателю. `:''}Кнопка «Откликнуться на ${sourceLabel}» открывает вакансию на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
     }else{
       tail=`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
     }
@@ -212,7 +221,7 @@
         const d=await r.json().catch(()=>({}));
         if(!r.ok)throw new Error(d.error||'Не удалось отправить отклик');
         rf.reset(); rf.hidden=true;
-        show(d.delivered?'Отклик отправлен! Организация уже получила его в Telegram и напишет тебе в @username.':'Отклик сохранён и отправлен организации. Она свяжется с тобой в Telegram — обычно в течение пары дней.','is-success');
+        show(d.delivered?'Отклик отправлен! Организация уже получила его в Telegram и напишет тебе в @username.':'Отклик сохранён. Организация пока не получила его в Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram.','is-success');
         toast('Отклик отправлен организации');
       }catch(err){
         show(err instanceof TypeError||/Unexpected|JSON/.test(err.message)?'Сервер недоступен. Попробуй позже.':err.message,'is-error');
@@ -362,6 +371,7 @@
     fetch('api/public',{headers:{Accept:'application/json'}})
       .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw new Error('no api');return r.json();})
       .then(d=>{
+        if(d.botUsername&&/^[A-Za-z0-9_]{4,32}$/.test(d.botUsername))tgBotUsername=d.botUsername;
         // Демо-бэкенд статической версии может не прислать наборы волонтёров — берём их из seed-контента.
         const campaigns=Array.isArray(d.volunteerCampaigns)?d.volunteerCampaigns:(seed.volunteerCampaigns||[]);
         renderActivityGallery(d.gallery);renderVolunteerSquads(d.volunteers);renderVolunteerCampaigns(campaigns);renderDocuments(d.documents);

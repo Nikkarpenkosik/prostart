@@ -97,6 +97,11 @@ const SUBMISSION = {
 function readFixtureJson(name) {
   return JSON.parse(fs.readFileSync(path.join(FIXTURE, 'server-data', name), 'utf8'));
 }
+const FEED_ITEMS = (() => {
+  const raw = fs.readFileSync(path.join(ROOT, 'data', 'vacancies.js'), 'utf8');
+  return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).items;
+})();
+const FEED_ITEM = FEED_ITEMS.find(v => v && v.id && v.status === 'open' && v.sourceUrl && v.employer && v.city && (!v.validUntil || !Number.isFinite(Date.parse(v.validUntil)) || Date.parse(v.validUntil) > Date.now()));
 
 async function run() {
   fs.rmSync(FIXTURE, { recursive: true, force: true });
@@ -401,11 +406,12 @@ async function run() {
     const orgApproved = await request('POST', `/api/admin/submissions/${orgSub.id}/decision`, { status: 'approved', checked: true }, session);
     assert.equal(orgApproved.status, 200);
     assert.equal(orgApproved.body.replyToken, orgToken, 'Одобрение не меняет токен подключения бота');
-    const orgVac = (await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id);
-    assert.ok(orgVac, 'Одобренная заявка организации попадает в /api/public');
-    assert.equal(orgVac.internal, true);
-    assert.equal(orgVac.acceptsResponses, true);
-    assert.equal(orgVac.sourceName, 'Заявка организации');
+    const pubVac = (await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id);
+    assert.ok(pubVac, 'Одобренная заявка организации попадает в /api/public');
+    assert.equal(pubVac.internal, true);
+    assert.equal(pubVac.acceptsResponses, true);
+    assert.equal(pubVac.sourceName, 'Заявка организации');
+    assert.equal((await request('GET', '/api/public')).body.botUsername, 'prostartbrsmbot', 'Публичный API PHP отдаёт имя бота для ссылок отклика');
 
     const badRespTg = await request('POST', '/api/responses', { ...respBody, telegram: 'плохой' });
     assert.equal(badRespTg.status, 400);
@@ -474,6 +480,94 @@ async function run() {
     assert.equal(linkedState.chatUsername, 'test_org');
     assert.equal(orgState.body.responses.filter(r => r.submissionId === orgSub.id).length, 4, 'Все отклики видны в админке');
 
+    /* 6c. Отклики через Telegram-бота: /start v_<id> — заявка организации и внешняя вакансия ГСЗ */
+    assert.ok(FEED_ITEM, 'В data/vacancies.js должна быть открытая внешняя вакансия для проверки');
+    const botChat = 910;
+    await tgHook(tgMsg(20, botChat, 'anna_teen', '/start v_sub-' + orgSub.id));
+    let botState = readFixtureJson('tg-bot.json');
+    let draft = botState.drafts && botState.drafts[String(botChat)];
+    assert.ok(draft && draft.step === 'name' && draft.vacancyId === 'sub-' + orgSub.id, 'Deep-link v_sub-… открывает черновик отклика на заявку организации');
+    assert.equal(botState.moderatorChatId, null, 'Черновик не превращает подростка в модератора');
+    assert.equal(botState.subscribers.length, 0, 'Подросток с черновиком не подписывается на рассылку');
+    await tgHook(tgMsg(21, botChat, 'anna_teen', 'Я'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'name', 'Слишком короткое имя не пропускается');
+    await tgHook(tgMsg(22, botChat, 'anna_teen', 'Анна Тестовая'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'telegram');
+    await tgHook(tgMsg(23, botChat, 'anna_teen', 'плохой'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'telegram', 'Некорректный username не пропускается');
+    await tgHook(tgMsg(24, botChat, 'anna_teen', '@anna_teen'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'message');
+    await tgHook(tgMsg(25, botChat, 'anna_teen', 'Хочу попробовать, свободна после уроков.'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'confirm');
+    assert.equal(readFixtureJson('db.json').responses.length, 4, 'До подтверждения «да» отклик не сохраняется');
+    await tgHook(tgMsg(26, botChat, 'anna_teen', 'да'));
+    botState = readFixtureJson('tg-bot.json');
+    assert.ok(!botState.drafts[String(botChat)], 'После отправки черновик удаляется');
+    assert.equal(botState.moderatorChatId, null);
+    dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.responses.length, 5, 'Отклик через бота сохраняется в db.responses');
+    const botOrg = dbNow.responses[0];
+    assert.equal(botOrg.submissionId, orgSub.id);
+    assert.equal(botOrg.vacancyId, 'sub-' + orgSub.id);
+    assert.equal(botOrg.vacancyTitle, orgSub.title);
+    assert.equal(botOrg.employer, 'Тестовая организация');
+    assert.equal(botOrg.city, 'Гомель');
+    assert.equal(botOrg.kind, 'org');
+    assert.equal(botOrg.channel, 'telegram-bot');
+    assert.equal(botOrg.sourceName, 'Заявка организации');
+    assert.equal(botOrg.name, 'Анна Тестовая');
+    assert.equal(botOrg.telegram, 'anna_teen', 'username сохраняется без @');
+    assert.equal(botOrg.message, 'Хочу попробовать, свободна после уроков.');
+    assert.equal(botOrg.consent, true);
+    assert.ok(botOrg.id && botOrg.createdAt);
+
+    /* Внешняя вакансия ГСЗ: отклик сохраняется для куратора/модератора со ссылкой на первоисточник. */
+    const gszChat = 911, gszArg = 'v_' + FEED_ITEM.id;
+    assert.ok(gszArg.length <= 64, 'start-параметр v_<id> укладывается в лимит Telegram');
+    await tgHook(tgMsg(30, gszChat, 'boris_teen', '/start ' + gszArg));
+    draft = readFixtureJson('tg-bot.json').drafts[String(gszChat)];
+    assert.ok(draft && draft.step === 'name' && draft.vacancyId === FEED_ITEM.id && draft.kind === 'external', 'Deep-link v_<gsz-id> открывает черновик отклика на внешнюю вакансию');
+    await tgHook(tgMsg(31, gszChat, 'boris_teen', 'Борис Подросток'));
+    await tgHook(tgMsg(32, gszChat, 'boris_teen', 'да'));
+    draft = readFixtureJson('tg-bot.json').drafts[String(gszChat)];
+    assert.equal(draft && draft.telegram, 'boris_teen', 'На шаге username «да» подставляет username из Telegram');
+    await tgHook(tgMsg(33, gszChat, 'boris_teen', 'Интересно попробовать, готов к обучению.'));
+    assert.equal(readFixtureJson('db.json').responses.length, 5, 'Черновик ГСЗ не сохраняется до подтверждения');
+    await tgHook(tgMsg(34, gszChat, 'boris_teen', 'да'));
+    assert.ok(!readFixtureJson('tg-bot.json').drafts[String(gszChat)]);
+    dbNow = readFixtureJson('db.json');
+    assert.equal(dbNow.responses.length, 6);
+    const botGsz = dbNow.responses[0];
+    assert.equal(botGsz.kind, 'external');
+    assert.equal(botGsz.submissionId, '');
+    assert.equal(botGsz.vacancyId, FEED_ITEM.id);
+    assert.equal(botGsz.vacancyTitle, FEED_ITEM.title);
+    assert.equal(botGsz.employer, FEED_ITEM.employer);
+    assert.equal(botGsz.city, FEED_ITEM.city);
+    assert.equal(botGsz.sourceName, FEED_ITEM.sourceName);
+    assert.equal(botGsz.sourceUrl, FEED_ITEM.sourceUrl);
+    assert.equal(botGsz.gszUrl, FEED_ITEM.gszUrl || '');
+    assert.equal(botGsz.channel, 'telegram-bot');
+    assert.equal(botGsz.telegram, 'boris_teen');
+    assert.equal(botGsz.name, 'Борис Подросток');
+    assert.equal(botGsz.message, 'Интересно попробовать, готов к обучению.');
+    orgState = await request('GET', '/api/admin/state', null, session);
+    assert.equal(orgState.body.responses.filter(r => r.vacancyId === FEED_ITEM.id && !r.submissionId).length, 1, 'Отклик на внешнюю вакансию виден в админке');
+
+    /* /cancel, неизвестная вакансия и «нет» на подтверждении не сохраняют отклик. */
+    await tgHook(tgMsg(40, 912, 'olga_teen', '/start ' + gszArg));
+    await tgHook(tgMsg(41, 912, 'olga_teen', '/cancel'));
+    assert.ok(!readFixtureJson('tg-bot.json').drafts['912'], '/cancel удаляет черновик');
+    await tgHook(tgMsg(42, 912, 'olga_teen', '/start v_zzz-unknown'));
+    assert.ok(!readFixtureJson('tg-bot.json').drafts['912'], 'Неизвестная вакансия не открывает черновик');
+    await tgHook(tgMsg(43, 912, 'olga_teen', '/start v_sub-' + orgSub.id));
+    await tgHook(tgMsg(44, 912, 'olga_teen', 'Ольга Тестовая'));
+    await tgHook(tgMsg(45, 912, 'olga_teen', 'olga_teen'));
+    await tgHook(tgMsg(46, 912, 'olga_teen', 'Сообщение для отмены на подтверждении.'));
+    await tgHook(tgMsg(47, 912, 'olga_teen', 'нет'));
+    assert.ok(!readFixtureJson('tg-bot.json').drafts['912'], '«нет» на подтверждении удаляет черновик');
+    assert.equal(readFixtureJson('db.json').responses.length, 6, 'Отменённые черновики не попадают в db.responses');
+
     /* 7. Обязательная смена пароля и смена пароля (другие сессии закрываются) */
     const users = readFixtureJson('users.json');
     users[0].mustChange = true;
@@ -521,6 +615,10 @@ async function run() {
     assert.equal((await hook(msg(3, 777, 'moderator', '/start'))).status, 200);
     tgState = readFixtureJson('tg-bot.json');
     assert.equal(tgState.moderatorChatId, 777, 'Модератор из TG_MODERATOR_USERNAME должен привязываться');
+    assert.equal((await hook(msg(5, 777, 'moderator', '/responses'))).status, 200, 'Модератор получает последние отклики, включая внешние вакансии');
+    assert.equal((await hook(msg(6, 555, 'tester', '/responses'))).status, 200, 'Чат без привязанных вакансий получает подсказку');
+    const draftsNow = readFixtureJson('tg-bot.json').drafts;
+    assert.ok(draftsNow && typeof draftsNow === 'object' && !Array.isArray(draftsNow), 'Черновики в tg-bot.json хранятся объектом');
     assert.equal((await hook(msg(4, 555, 'tester', '/stop'))).status, 200);
     assert.equal(readFixtureJson('tg-bot.json').subscribers.length, 0);
     assert.equal((await request('GET', '/api/tg/webhook')).status, 404);
