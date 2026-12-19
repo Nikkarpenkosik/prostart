@@ -190,17 +190,17 @@
     }else if(internal){
       tail=`<form class="response-form" id="responseForm" data-vacancy="${esc(j.id)}">
         <h3>Откликнуться на вакансию</h3>
-        <p class="modal-note">Отклик увидит только организация — в Telegram. Укажи настоящий @username: она напишет тебе туда.</p>
+        <p class="modal-note">Отклик увидит только организация — на email и/или в Telegram. Укажи настоящий @username: она напишет тебе туда.</p>
         <label class="form-field"><span>Имя *</span><input autocomplete="name" maxlength="60" minlength="2" name="name" placeholder="Как к тебе обращаться" required=""/></label>
         <label class="form-field"><span>Твой Telegram (@username) *</span><input autocomplete="off" maxlength="40" name="telegram" pattern="@?[A-Za-z0-9_]{4,32}" placeholder="@username" required="" title="Имя пользователя Telegram: @username (4–32 латинские буквы, цифры или _)"/></label>
         <label class="form-field"><span>Сообщение *</span><textarea maxlength="800" minlength="5" name="message" placeholder="Пара слов о себе и почему тебе интересна эта вакансия" required="" rows="3"></textarea></label>
         <label aria-hidden="true" class="hp">Не заполняй это поле<input autocomplete="off" name="website" tabindex="-1" type="text"/></label>
-        <label class="response-consent"><input name="consent" required="" type="checkbox"/> <span>Согласен(на) передать имя и @username этой организации, чтобы она могла ответить на отклик.</span></label>
+        <label class="response-consent"><input name="consent" required="" type="checkbox"/> <span>Согласен(на) передать имя, @username и сообщение этой организации (на email и в Telegram), чтобы она могла ответить на отклик.</span></label>
         <div class="modal-actions"><button class="button button-primary" type="submit">Отправить отклик <span>→</span></button><button class="button button-outline" id="saveJob" type="button">Сохранить в «Мои отклики»</button></div>
-      </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>${botUrl?`<p class="modal-note modal-bot-note">Удобнее в Telegram? <a href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота ПРОСТАРТ ↗</a> — бот по шагам спросит имя, @username и сообщение и передаст отклик организации.</p>`:''}`;
+      </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>${botUrl?`<p class="modal-note modal-bot-note">Удобнее в Telegram? <a href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота ПРОСТАРТ ↗</a> — бот по шагам спросит имя и сообщение (а @username возьмёт из профиля Telegram) и передаст отклик организации.</p>`:''}`;
     }else if(external!=='#'){
       const sourceLabel=esc(j.sourceName||'сайте источника');
-      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${sourceLabel} <span>↗</span></a>${botUrl?`<a class="button button-outline" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">${botUrl?`Внешняя вакансия: через бота ПРОСТАРТ отклик сохранится у нас и уйдёт куратору — он передаст его работодателю. `:''}Кнопка «Откликнуться на ${sourceLabel}» открывает вакансию на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
+      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${sourceLabel} <span>↗</span></a>${botUrl?`<a class="button button-outline" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">${botUrl?`Внешняя вакансия: через бота ПРОСТАРТ отклик сохранится у нас, уйдёт работодателю${j.contactEmail?` на email ${esc(j.contactEmail)}`:''} и куратору — он проконтролирует передачу. `:''}Кнопка «Откликнуться на ${sourceLabel}» открывает вакансию на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
     }else{
       tail=`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
     }
@@ -221,7 +221,8 @@
         const d=await r.json().catch(()=>({}));
         if(!r.ok)throw new Error(d.error||'Не удалось отправить отклик');
         rf.reset(); rf.hidden=true;
-        show(d.delivered?'Отклик отправлен! Организация уже получила его в Telegram и напишет тебе в @username.':'Отклик сохранён. Организация пока не получила его в Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram.','is-success');
+        const how=d.emailSent&&d.telegramDelivered?'на email и в Telegram':d.emailSent?'на email':d.telegramDelivered?'в Telegram':'';
+        show(how?`Отклик отправлен! Организация получила его ${how} и напишет тебе в @username.`:'Отклик сохранён. Организация пока не указала email и не подключила Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram.','is-success');
         toast('Отклик отправлен организации');
       }catch(err){
         show(err instanceof TypeError||/Unexpected|JSON/.test(err.message)?'Сервер недоступен. Попробуй позже.':err.message,'is-error');

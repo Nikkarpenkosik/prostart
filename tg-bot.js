@@ -81,6 +81,21 @@ function responseLine(r) {
   return `👤 ${r.name} · @${r.telegram}${mark}\n${head}${r.message}\nНаписать: https://t.me/${r.telegram}`;
 }
 
+/* Куда уйдёт отклик — пояснение для шагов бота. */
+function deliveryNote(vacancy) {
+  if (vacancy.kind === 'org') {
+    const email = String(vacancy.email || '').trim();
+    if (email && vacancy.hasChat) return `Отклик уйдёт организации «${vacancy.employer}» на email ${email} и в Telegram.`;
+    if (email) return `Отклик уйдёт на email организации: ${email}.`;
+    if (vacancy.hasChat) return `Отклик уйдёт в Telegram организации «${vacancy.employer}».`;
+    return 'Организация пока не указала email и не подключила Telegram — отклик сохранится, его передаст куратор ПРОСТАРТ.';
+  }
+  const src = vacancy.sourceName || 'источника';
+  const ce = String(vacancy.contactEmail || '').trim();
+  if (ce) return `Вакансия внешняя (сайт ${src}). Отклик уйдёт работодателю на email ${ce} и куратору ПРОСТАРТ.`;
+  return `Вакансия внешняя (сайт ${src}) — отклик получит куратор ПРОСТАРТ и передаст работодателю.`;
+}
+
 async function handleDraftMessage(chatId, text, draft, from, hooks, sendMsg) {
   const vacancy = typeof hooks.resolveVacancy === 'function' ? await hooks.resolveVacancy(String(draft.vacancyId || '')) : null;
   if (!vacancy) {
@@ -96,25 +111,27 @@ async function handleDraftMessage(chatId, text, draft, from, hooks, sendMsg) {
   if (step === 'name') {
     const name = text.replace(/\s+/g, ' ').trim();
     if (name.length < 2 || name.length > 60) return sendMsg(chatId, 'Имя должно быть от 2 до 60 символов. Напиши, как к тебе обращаться:');
-    draft.name = name; draft.step = 'telegram'; setDraft(chatId, draft);
-    const self = from.username ? ` Можно написать «да» — подставим @${from.username}.` : '';
-    return sendMsg(chatId, `Шаг 2 из 4. Твой Telegram (@username) — туда напишет организация или куратор.${self}\nНапиши username без @ (4–32 латинские буквы, цифры или _).`);
+    draft.name = name;
+    const selfTg = String(from.username || '');
+    if (/^[A-Za-z0-9_]{4,32}$/.test(selfTg)) {
+      // @username читается из профиля Telegram автоматически — шаг с ручным вводом не нужен.
+      draft.telegram = selfTg; draft.step = 'message'; setDraft(chatId, draft);
+      return sendMsg(chatId, `Шаг 2. Твой Telegram — @${selfTg} (взяли из профиля Telegram). Напиши сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).`);
+    }
+    draft.step = 'telegram'; setDraft(chatId, draft);
+    return sendMsg(chatId, 'Шаг 2. В профиле Telegram не указан @username — напиши username без @ (4–32 латинские буквы, цифры или _). Туда напишет организация или куратор.');
   }
   if (step === 'telegram') {
-    const useSelf = ['да', 'yes', 'ok'].includes(low) && from.username;
-    const tg = useSelf ? String(from.username) : text.replace(/^@+/, '');
+    const tg = text.replace(/^@+/, '');
     if (!/^[A-Za-z0-9_]{4,32}$/.test(tg)) return sendMsg(chatId, 'Не похоже на username Telegram. Пример: @ivan_teens (4–32 латинские буквы, цифры или _). Напиши ещё раз:');
     draft.telegram = tg; draft.step = 'message'; setDraft(chatId, draft);
-    return sendMsg(chatId, 'Шаг 3 из 4. Сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).');
+    return sendMsg(chatId, 'Шаг 3. Сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).');
   }
   if (step === 'message') {
     const message = text.replace(/\r\n/g, '\n').trim();
     if (message.length < 5 || message.length > 800) return sendMsg(chatId, 'Сообщение должно быть от 5 до 800 символов. Напиши чуть подробнее:');
     draft.message = message; draft.step = 'confirm'; setDraft(chatId, draft);
-    const where = vacancy.kind === 'org'
-      ? `Отклик получит организация «${vacancy.employer}» в Telegram.`
-      : `Вакансия внешняя (сайт ${vacancy.sourceName || 'источника'}) — отклик получит куратор ПРОСТАРТ и передаст работодателю.`;
-    return sendMsg(chatId, `Шаг 4 из 4. Проверь отклик:\n\nВакансия: «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\nИмя: ${draft.name}\nTelegram: @${draft.telegram}\nСообщение: ${draft.message}\n\n${where}\nОтправляем? Напиши «да» или «нет».`);
+    return sendMsg(chatId, `Проверь отклик:\n\nВакансия: «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\nИмя: ${draft.name}\nTelegram: @${draft.telegram}\nСообщение: ${draft.message}\n\n${deliveryNote(vacancy)}\nПодтверждая, ты соглашаешься передать организации имя, @username и сообщение.\nОтправляем? Напиши «да» или «нет».`);
   }
   if (step === 'confirm') {
     if (['нет', 'no', 'отмена', 'cancel', '-'].includes(low)) {
@@ -134,12 +151,14 @@ async function handleDraftMessage(chatId, text, draft, from, hooks, sendMsg) {
       throw e;
     }
     clearDraft(chatId);
-    if (res.kind === 'org' && res.delivered) {
-      return sendMsg(chatId, `✅ Отклик отправлен организации «${vacancy.employer}». Она напишет тебе в Telegram @${draft.telegram}.`);
-    }
     if (res.kind === 'org') {
-      return sendMsg(chatId, `✅ Отклик сохранён. Организация пока не получила его в Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram @${draft.telegram}.`);
+      const employer = vacancy.employer;
+      if (res.emailSent && res.telegramDelivered) return sendMsg(chatId, `✅ Отклик отправлен организации «${employer}»: на email и в Telegram. Она напишет тебе в Telegram @${draft.telegram}.`);
+      if (res.emailSent) return sendMsg(chatId, `✅ Отклик отправлен организации «${employer}» на email. Она напишет тебе в Telegram @${draft.telegram}.`);
+      if (res.telegramDelivered) return sendMsg(chatId, `✅ Отклик отправлен организации «${employer}» в Telegram. Она напишет тебе в Telegram @${draft.telegram}.`);
+      return sendMsg(chatId, `✅ Отклик сохранён. Организация не указала email и пока не подключила Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram @${draft.telegram}.`);
     }
+    if (res.emailSent) return sendMsg(chatId, `✅ Отклик отправлен работодателю на email и передан куратору ПРОСТАРТ. Он напишет тебе в Telegram @${draft.telegram}, если понадобится уточнить детали.`);
     return sendMsg(chatId, `✅ Отклик сохранён и передан куратору ПРОСТАРТ. Он передаст его работодателю (сайт ${vacancy.sourceName}) и напишет тебе в Telegram @${draft.telegram}, если понадобится уточнить детали.`);
   }
   clearDraft(chatId);
@@ -173,10 +192,7 @@ async function handleMessage(msg, getPendingCount, getLatest, hooks = {}) {
         return sendMsg(chatId, 'Вакансия не найдена или уже снята с публикации. Открой актуальную в каталоге: ' + SITE_URL + '/#home');
       }
       setDraft(chatId, { vacancyId: vacancy.id, kind: vacancy.kind, step: 'name', name: '', telegram: '', message: '', startedAt: new Date().toISOString() });
-      const where = vacancy.kind === 'org'
-        ? `Отклик уйдёт в Telegram организации «${vacancy.employer}» после подтверждения.`
-        : `Это внешняя вакансия с сайта ${vacancy.sourceName || 'источника'}. Отклик сохранится в ПРОСТАРТ и уйдёт куратору — он передаст его работодателю.`;
-      return sendMsg(chatId, `📝 Отклик на «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\n\n${where}\n\nШаг 1 из 4. Как тебя зовут? Напиши имя (от 2 до 60 символов).\nОтменить: /cancel`);
+      return sendMsg(chatId, `📝 Отклик на «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\n\n${deliveryNote(vacancy)}\n\nШаг 1. Как тебя зовут? Напиши имя (от 2 до 60 символов).\nОтменить: /cancel`);
     }
     clearDraft(chatId);
     // Подключение чата организации к заявке: https://t.me/<bot>?start=r_<token>.

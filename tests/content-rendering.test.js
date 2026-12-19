@@ -82,12 +82,15 @@ srcCtx.tgBotUsername = 'плохое имя';
 assert.match(srcCtx.botStartUrl({ id: 'gsz-1' }), /^https:\/\/t\.me\/prostartbrsmbot\?start=v_gsz-1$/, 'Некорректное имя бота заменяется запасным');
 assert.match(source, /Удобнее в Telegram\? <a href="\$\{esc\(botUrl\)\}"/, 'У вакансии организации рядом с формой есть ссылка на бота');
 assert.match(source, /href="\$\{esc\(botUrl\)\}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗<\/span><\/a>/, 'В окне внешней вакансии есть кнопка «Откликнуться через бота»');
-assert.match(source, /отклик сохранится у нас и уйдёт куратору/, 'В окне внешней вакансии поясняется роль куратора');
+assert.match(source, /отклик сохранится у нас, уйдёт работодателю.*и куратору/, 'В окне внешней вакансии поясняется роль куратора и доставка на email');
+assert.match(source, /d\.emailSent&&d\.telegramDelivered\?'на email и в Telegram'/, 'Сообщение об успехе учитывает доставку на email и в Telegram');
 
 /* Формы и разметка нового потока откликов через Telegram. */
 const pageHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const adminJs = fs.readFileSync(path.join(__dirname, '..', 'admin', 'admin.js'), 'utf8');
 assert.match(pageHtml, /name="telegram"/, 'Форма организации содержит поле Telegram');
+assert.match(pageHtml, /name="email" placeholder="hr@organization\.by" type="email"/, 'Форма организации содержит поле Email');
+assert.match(adminJs, /submissions\/' \+ s\.id \+ '\/contact'/, 'Админка сохраняет email организации через /contact');
 assert.match(pageHtml, /id="partnerSubmitResult"/, 'После отправки заявки показывается блок подключения бота');
 assert.match(pageHtml, /id="partnerBotLink"/, 'В блоке есть ссылка для подключения бота');
 assert.match(source, /id="responseForm"/, 'В окне вакансии организации есть форма отклика');

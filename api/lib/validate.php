@@ -96,6 +96,7 @@ function public_vacancy(array $s): array {
         'internal' => true,
         'acceptsResponses' => true,
         'sourceName' => 'Заявка организации',
+        'email' => (string)($s['email'] ?? ''),
     ];
 }
 
@@ -133,12 +134,15 @@ function validate_submission(array $b): ?array {
     if ($telegram !== '' && !preg_match('/^[A-Za-z0-9_]{4,32}$/', $telegram)) {
         throw new HttpError(400, 'Telegram организации: укажи имя пользователя вида @organization');
     }
+    $email = clean($b['email'] ?? null, 120, ['label' => 'Email организации']);
+    if ($email !== '' && !valid_email($email)) throw new HttpError(400, 'Email организации: некорректный адрес');
     return [
         'id' => new_id(),
         'status' => 'pending',
         'createdAt' => iso_now(),
         'replyToken' => bin2hex(random_bytes(8)),
         'telegram' => $telegram,
+        'email' => $email,
         'offerType' => $offerType,
         'catalogCategory' => $catalogCategory,
         'gszUrl' => $gszUrl,

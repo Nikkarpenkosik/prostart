@@ -70,19 +70,12 @@ function handle_api(): void {
                 if (count($db['responses']) > 5000) $db['responses'] = array_slice($db['responses'], 0, 5000);
             });
             hit('resp:' . $ip, 3600 * 1000);
-            $delivered = false;
             $text = "📬 Новый отклик на «{$sub['title']}»\n{$sub['employer']} · {$sub['city']}\n\n👤 {$item['name']}\n💬 @{$item['telegram']}\n\n{$item['message']}\n\nНаписать: https://t.me/{$item['telegram']}";
-            if (!empty($sub['chatId'])) {
-                $sent = tg_send($sub['chatId'], $text);
-                $delivered = is_array($sent) && !empty($sent['ok']);
-            }
-            if (!$delivered) {
-                $replyLink = 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . ($sub['replyToken'] ?? '');
-                tg_notify_moderator($text . "\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: {$replyLink}");
-            }
-            send(201, ['ok' => true, 'delivered' => $delivered]);
+            $vacancy = ['kind' => 'org', 'id' => 'sub-' . $sub['id'], 'title' => (string)($sub['title'] ?? ''), 'employer' => (string)($sub['employer'] ?? ''), 'city' => (string)($sub['city'] ?? '')];
+            $d = tg_deliver_response($vacancy, $item, $sub, $text);
+            send(201, ['ok' => true, 'delivered' => $d['delivered'], 'telegramDelivered' => $d['telegramDelivered'], 'emailSent' => $d['emailSent']]);
         }
-        send(201, ['ok' => true, 'delivered' => false]);
+        send(201, ['ok' => true, 'delivered' => false, 'telegramDelivered' => false, 'emailSent' => false]);
     }
 
     if ($route === '/api/ai/explain' && $method === 'POST') {
@@ -396,6 +389,17 @@ function handle_api(): void {
                 $db['responses'] = array_values(array_filter((array)($db['responses'] ?? []), fn($r) => !is_array($r) || ($r['submissionId'] ?? '') !== $id));
             });
             send(200, ['ok' => true]);
+        }
+        if (preg_match('#^/api/admin/submissions/([a-z0-9]+)/contact$#', $route, $m) && $method === 'POST') {
+            $b = read_json_body(MAX_JSON);
+            $email = clean($b['email'] ?? null, 120, ['label' => 'Email организации']);
+            if ($email !== '' && !valid_email($email)) throw new HttpError(400, 'Email организации: некорректный адрес');
+            update_db(function (array &$db) use ($m, $email): void {
+                $i = find_index($db['submissions'], $m[1]);
+                if ($i < 0) throw new HttpError(404, 'Не найдено');
+                $db['submissions'][$i]['email'] = $email;
+            });
+            send(200, ['ok' => true, 'email' => $email]);
         }
         if (preg_match('#^/api/admin/submissions/([a-z0-9]+)/decision$#', $route, $m) && $method === 'POST') {
             $b = read_json_body(MAX_JSON);

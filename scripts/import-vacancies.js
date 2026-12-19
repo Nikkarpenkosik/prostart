@@ -140,7 +140,25 @@ function normalizeItem(raw, meta = {}) {
   if (raw.maxAge !== undefined && raw.maxAge !== null && raw.maxAge !== '' && Number.isFinite(maxAge)) item.maxAge = maxAge;
   if (raw.teenFriendly === true) item.teenFriendly = true;
   if (/^https:\/\/gsz\.gov\.by\//i.test(String(raw.gszUrl || ''))) item.gszUrl = String(raw.gszUrl);
+  const contactEmail = extractEmail(raw.contactEmail || raw.email || '');
+  if (contactEmail) item.contactEmail = contactEmail;
   return item;
+}
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,20}$/;
+function extractEmail(value) {
+  const s = String(value == null ? '' : value).trim().replace(/^mailto:/i, '').split(/[?&#\s,;]+/)[0];
+  return s.length <= 120 && EMAIL_RE.test(s) ? s.toLowerCase() : '';
+}
+/* Email из карточки: сначала mailto:-ссылки, затем строка «E-mail» / «Электронная почта». */
+function extractEmailFromHtml(html) {
+  const text = String(html || '');
+  for (const m of text.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
+    const email = extractEmail(decodeEntities(m[1]));
+    if (email) return email;
+  }
+  const plain = gszClean(text);
+  const near = /(?:e-?mail|электронн(?:ая|ый)\s+(?:почта|адрес)|почта)\s*[:\-–—]?\s*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,20})/i.exec(plain);
+  return near ? extractEmail(near[1]) : '';
 }
 function hashCode(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) | 0; return h; }
 
@@ -323,7 +341,7 @@ function parseGszDetail(html) {
   while ((m = re.exec(text))) rows.push([gszOneLine(m[1]), gszClean(m[2])]);
   const h1 = gszOneLine((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(text) || [])[1] || '');
   const emp = /<b>Сведения о нанимателе<\/b><\/h2>\s*<div class="row">\s*<div class="col-lg-12"><p>([\s\S]*?)<\/p>/i.exec(text);
-  return { h1, employer: emp ? gszOneLine(emp[1]) : '', rows };
+  return { h1, employer: emp ? gszOneLine(emp[1]) : '', rows, contactEmail: extractEmailFromHtml(text) };
 }
 function parseGszAge(ageRaw) {
   const raw = gszOneLine(ageRaw);
@@ -465,6 +483,7 @@ function fromGsz(input, opts = {}) {
       sourceName: opts.sourceName || 'gsz.gov.by',
       sourceUrl: absUrl,
       gszUrl: absUrl,
+      contactEmail: extractEmail((detail && detail.contactEmail) || (rm['E-mail'] || rm['Электронная почта'] || '')),
       publishedAt: '',
       validUntil: '',
       status: 'open',
@@ -760,4 +779,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { stripHtml, decodeEntities, safeHttpUrl, guessCategory, formatSalary, normalizeItem, fromRabota, fromRework, isExpiredRework, parseGszList, parseGszDetail, parseGszAge, formatGszPay, gszCityFromAddress, fromGsz, fromXmlFeed, fromJsonFeed, buildFeed, toJsFile, parseArgs };
+module.exports = { stripHtml, decodeEntities, safeHttpUrl, guessCategory, formatSalary, extractEmail, extractEmailFromHtml, normalizeItem, fromRabota, fromRework, isExpiredRework, parseGszList, parseGszDetail, parseGszAge, formatGszPay, gszCityFromAddress, fromGsz, fromXmlFeed, fromJsonFeed, buildFeed, toJsFile, parseArgs };

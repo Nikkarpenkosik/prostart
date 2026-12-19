@@ -55,7 +55,9 @@ function loadDb() {
 const db = loadDb();
 const save = () => writeJson(DB_FILE, db);
 const tg = require('./tg-bot'); // Telegram-бот: уведомления модератору и рассылка подписчикам
+const mailer = require('./mailer'); // письма-отклики организациям (SMTP / журнал)
 const newId = () => crypto.randomBytes(8).toString('hex');
+const validEmail = s => mailer.isEmail(s);
 const TG_BOT_USERNAME = String(process.env.TG_BOT_USERNAME || 'prostartbrsmbot').replace(/^@/, '');
 const replyLinkFor = s => s && s.replyToken ? `https://t.me/${TG_BOT_USERNAME}?start=r_${s.replyToken}` : '';
 
@@ -94,14 +96,60 @@ function resolveVacancy(id) {
   if (m) {
     const s = db.submissions.find(x => x && x.id === m[1]);
     if (!s || s.status !== 'approved') return null;
-    return { kind: 'org', id: 'sub-' + s.id, submissionId: s.id, title: s.title || '', employer: s.employer || '', city: s.city || '', sourceName: 'Заявка организации', sourceUrl: '', gszUrl: s.gszUrl || '' };
+    return { kind: 'org', id: 'sub-' + s.id, submissionId: s.id, title: s.title || '', employer: s.employer || '', city: s.city || '', email: s.email || '', hasChat: !!s.chatId, sourceName: 'Заявка организации', sourceUrl: '', gszUrl: s.gszUrl || '' };
   }
   const v = feedItems().find(x => x && String(x.id) === key);
   if (!v) return null;
   const status = String(v.status ?? 'open');
   if (status !== '' && status !== 'open') return null;
   if (v.validUntil) { const t = Date.parse(v.validUntil); if (Number.isFinite(t) && t < Date.now()) return null; }
-  return { kind: 'external', id: key, submissionId: '', title: String(v.title || ''), employer: String(v.employer || ''), city: String(v.city || ''), sourceName: String(v.sourceName || ''), sourceUrl: String(v.sourceUrl || ''), gszUrl: String(v.gszUrl || '') };
+  return { kind: 'external', id: key, submissionId: '', title: String(v.title || ''), employer: String(v.employer || ''), city: String(v.city || ''), contactEmail: String(v.contactEmail || ''), sourceName: String(v.sourceName || ''), sourceUrl: String(v.sourceUrl || ''), gszUrl: String(v.gszUrl || '') };
+}
+/* Куда уйдёт отклик — пояснение для шагов бота. */
+function deliveryNote(vacancy) {
+  if (vacancy.kind === 'org') {
+    const email = String(vacancy.email || '').trim();
+    if (email && vacancy.hasChat) return `Отклик уйдёт организации «${vacancy.employer}» на email ${email} и в Telegram.`;
+    if (email) return `Отклик уйдёт на email организации: ${email}.`;
+    if (vacancy.hasChat) return `Отклик уйдёт в Telegram организации «${vacancy.employer}».`;
+    return 'Организация пока не указала email и не подключила Telegram — отклик сохранится, его передаст куратор ПРОСТАРТ.';
+  }
+  const src = vacancy.sourceName || 'источника';
+  const ce = String(vacancy.contactEmail || '').trim();
+  if (ce) return `Вакансия внешняя (сайт ${src}). Отклик уйдёт работодателю на email ${ce} и куратору ПРОСТАРТ.`;
+  return `Вакансия внешняя (сайт ${src}) — отклик получит куратор ПРОСТАРТ и передаст работодателю.`;
+}
+const siteUrl = () => process.env.SITE_URL || 'http://127.0.0.1:3000';
+/* Доставить сохранённый отклик: Telegram-чат организации / email / куратору (модератору). */
+async function deliverResponse({ vacancy, sub, item, text }) {
+  let telegramDelivered = false, emailSent = false, emailError = '';
+  if (vacancy.kind === 'org') {
+    if (sub && sub.chatId && typeof tg.send === 'function') {
+      try { const sent = await tg.send(sub.chatId, text); telegramDelivered = !!(sent && sent.ok); } catch { /* не доставлено — уведомим модератора */ }
+    }
+    const email = String((sub && sub.email) || '').trim();
+    if (email) {
+      const mr = await mailer.sendResponseEmail({ to: email, vacancy, response: item, external: false, siteUrl: siteUrl() });
+      emailSent = !!mr.sent; emailError = mr.error || '';
+    }
+    if (!telegramDelivered && !emailSent) {
+      const extra = email ? `\n\n⚠️ Письмо на email организации не отправлено${emailError ? ': ' + emailError : ''} — перешли ей отклик.` : '';
+      await tg.notifyModerator(`${text}${extra}\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: ${replyLinkFor(sub)}`);
+    }
+  } else {
+    const email = String(vacancy.contactEmail || '').trim();
+    if (email) {
+      const mr = await mailer.sendResponseEmail({ to: email, vacancy, response: item, external: true, siteUrl: siteUrl() });
+      emailSent = !!mr.sent; emailError = mr.error || '';
+    }
+    const src = item.gszUrl || item.sourceUrl;
+    const linkLine = src ? `\n\nВакансия: ${src}` : '';
+    const mailLine = email
+      ? (emailSent ? `\n📧 Письмо работодателю отправлено на ${email}.` : `\n⚠️ Письмо работодателю на ${email} не отправлено${emailError ? ': ' + emailError : ''}.`)
+      : '';
+    await tg.notifyModerator(`📥 Отклик через бота на внешнюю вакансию «${vacancy.title}» (${item.sourceName})\n${vacancy.employer} · ${vacancy.city}${linkLine}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}\nПередай отклик работодателю и напиши подростку в Telegram.${mailLine}`);
+  }
+  return { delivered: telegramDelivered || emailSent, telegramDelivered, emailSent, emailError };
 }
 async function saveBotResponse(vacancy, draft) {
   const item = {
@@ -121,18 +169,8 @@ async function saveBotResponse(vacancy, draft) {
   if (db.responses.length > 5000) db.responses.length = 5000;
   save();
   const text = `📬 Новый отклик на «${vacancy.title}»\n${vacancy.employer} · ${vacancy.city}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}`;
-  let delivered = false;
-  if (vacancy.kind === 'org') {
-    if (sub && sub.chatId && typeof tg.send === 'function') {
-      try { const sent = await tg.send(sub.chatId, text); delivered = !!(sent && sent.ok); } catch { /* не доставлено — уведомим модератора */ }
-    }
-    if (!delivered) await tg.notifyModerator(`${text}\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: ${replyLinkFor(sub)}`);
-  } else {
-    const src = item.gszUrl || item.sourceUrl;
-    const linkLine = src ? `\n\nВакансия: ${src}` : '';
-    await tg.notifyModerator(`📥 Отклик через бота на внешнюю вакансию «${vacancy.title}» (${item.sourceName})\n${vacancy.employer} · ${vacancy.city}${linkLine}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}\nПередай отклик работодателю и напиши подростку в Telegram.`);
-  }
-  return { delivered, kind: vacancy.kind };
+  const res = await deliverResponse({ vacancy, sub, item, text });
+  return { delivered: res.delivered, telegramDelivered: res.telegramDelivered, emailSent: res.emailSent, kind: vacancy.kind };
 }
 function latestResponses(limit = 5) {
   const list = Array.isArray(db.responses) ? db.responses : [];
@@ -322,7 +360,7 @@ function publicVacancy(s) {
     id: 'sub-' + s.id, title: s.title, employer: s.employer, city: s.city, category: s.sphere || s.catalogCategory, catalogCategory: s.catalogCategory,
     pay: s.pay, schedule: s.schedule || 'График уточняется', short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description,
     description: s.description, tag: isVac ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false,
-    internal: true, acceptsResponses: true, sourceName: 'Заявка организации'
+    internal: true, acceptsResponses: true, sourceName: 'Заявка организации', email: s.email || ''
   };
 }
 const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy), botUsername: TG_BOT_USERNAME });
@@ -342,8 +380,10 @@ function validateSubmission(b) {
   }
   const telegram = clean(b.telegram, 40, { label: 'Telegram организации' }).replace(/^@+/, '');
   if (telegram && !/^[A-Za-z0-9_]{4,32}$/.test(telegram)) throw new HttpError(400, 'Telegram организации: укажи имя пользователя вида @organization');
+  const email = clean(b.email, 120, { label: 'Email организации' });
+  if (email && !validEmail(email)) throw new HttpError(400, 'Email организации: некорректный адрес');
   return {
-    id: newId(), status: 'pending', createdAt: new Date().toISOString(), replyToken: crypto.randomBytes(8).toString('hex'), telegram, offerType, catalogCategory, gszUrl,
+    id: newId(), status: 'pending', createdAt: new Date().toISOString(), replyToken: crypto.randomBytes(8).toString('hex'), telegram, email, offerType, catalogCategory, gszUrl,
     title: clean(b.title, 100, { required: true, label: 'Название' }), employer: clean(b.employer, 100, { required: true, label: 'Организация' }),
     city: clean(b.city, 60, { required: true, label: 'Город' }), sphere: clean(b.sphere, 60, { label: 'Сфера' }),
     pay: clean(b.pay, 80, { required: true, label: 'Оплата / условия' }), schedule: clean(b.schedule, 80, { label: 'График' }),
@@ -460,14 +500,11 @@ async function handleApi(req, res, url) {
       if (db.responses.length > 5000) db.responses.length = 5000;
       save(); hit('resp:' + ip, 3600e3);
       const text = `📬 Новый отклик на «${sub.title}»\n${sub.employer} · ${sub.city}\n\n👤 ${item.name}\n💬 @${item.telegram}\n\n${item.message}\n\nНаписать: https://t.me/${item.telegram}`;
-      let delivered = false;
-      if (sub.chatId && typeof tg.send === 'function') {
-        try { const sent = await tg.send(sub.chatId, text); delivered = !!(sent && sent.ok); } catch { /* не доставлено — уведомим модератора */ }
-      }
-      if (!delivered) tg.notifyModerator(`${text}\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: ${replyLinkFor(sub)}`);
-      return send(res, 201, { ok: true, delivered });
+      const vacancy = { kind: 'org', id: 'sub-' + sub.id, title: sub.title || '', employer: sub.employer || '', city: sub.city || '' };
+      const d = await deliverResponse({ vacancy, sub, item, text });
+      return send(res, 201, { ok: true, delivered: d.delivered, telegramDelivered: d.telegramDelivered, emailSent: d.emailSent });
     }
-    return send(res, 201, { ok: true, delivered: false });
+    return send(res, 201, { ok: true, delivered: false, telegramDelivered: false, emailSent: false });
   }
 
   if (route === '/api/ai/explain' && method === 'POST') return send(res, 200, await explainJob(req, await readJsonBody(req, MAX_JSON)));
@@ -570,6 +607,14 @@ async function handleApi(req, res, url) {
 
     if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)$/.exec(route)) && method === 'DELETE') {
       const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw new HttpError(404, 'Не найдено'); db.submissions.splice(i, 1); db.responses = (db.responses || []).filter(r => !r || r.submissionId !== m[1]); save(); return send(res, 200, { ok: true });
+    }
+    if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)\/contact$/.exec(route)) && method === 'POST') {
+      const sub = db.submissions.find(x => x && x.id === m[1]); if (!sub) throw new HttpError(404, 'Не найдено');
+      const b = await readJsonBody(req, MAX_JSON);
+      const email = clean(b.email, 120, { label: 'Email организации' });
+      if (email && !validEmail(email)) throw new HttpError(400, 'Email организации: некорректный адрес');
+      sub.email = email; save();
+      return send(res, 200, { ok: true, email });
     }
     if ((m = /^\/api\/admin\/submissions\/([a-z0-9]+)\/decision$/.exec(route)) && method === 'POST') {
       const sub = db.submissions.find(x => x.id === m[1]); if (!sub) throw new HttpError(404, 'Не найдено');

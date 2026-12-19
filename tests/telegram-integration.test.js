@@ -59,6 +59,14 @@ function tgMsg(chatId, username, text) {
   msgSeq++;
   return { message_id: msgSeq, from: { id: chatId, username }, chat: { id: chatId }, text };
 }
+function tgMsgAnon(chatId, text) {
+  msgSeq++;
+  return { message_id: msgSeq, from: { id: chatId }, chat: { id: chatId }, text };
+}
+function mailEntries() {
+  try { return fs.readFileSync(path.join(FIXTURE, 'mail-outbox.log'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+  catch { return []; }
+}
 /* Прогоняет сообщения через настоящий tg-bot.js (long polling в тесте не нужен: сообщения подаются триггер-файлом). */
 async function runBot(messages) {
   const count = () => events().filter(e => e.type === 'triggerDone' || e.type === 'triggerError').length;
@@ -87,9 +95,15 @@ async function run() {
   fs.mkdirSync(path.join(FIXTURE, 'server-data'), { recursive: true });
   fs.mkdirSync(path.join(FIXTURE, 'assets', 'squads'), { recursive: true });
   fs.writeFileSync(path.join(FIXTURE, 'assets', 'squads', 'test.jpg'), 'test');
-  for (const file of ['server.js', 'auth.js']) fs.copyFileSync(path.join(ROOT, file), path.join(FIXTURE, file));
+  for (const file of ['server.js', 'auth.js', 'mailer.js']) fs.copyFileSync(path.join(ROOT, file), path.join(FIXTURE, file));
   fs.copyFileSync(path.join(ROOT, 'data', 'seed-content.js'), path.join(FIXTURE, 'data', 'seed-content.js'));
-  fs.copyFileSync(path.join(ROOT, 'data', 'vacancies.js'), path.join(FIXTURE, 'data', 'vacancies.js'));
+  /* В фикстуру фида добавляем email работодателя ГСЗ, чтобы проверить письмо по внешней вакансии. */
+  const feedRaw = fs.readFileSync(path.join(ROOT, 'data', 'vacancies.js'), 'utf8');
+  const feedObj = JSON.parse(feedRaw.slice(feedRaw.indexOf('{'), feedRaw.lastIndexOf('}') + 1));
+  const openExt = feedObj.items.find(v => v && v.id && (!v.status || v.status === 'open') && (!v.validUntil || !(Date.parse(v.validUntil) < Date.now())));
+  assert.ok(openExt, 'В data/vacancies.js должна быть открытая внешняя вакансия для проверки бота');
+  openExt.contactEmail = 'employer@example.by';
+  fs.writeFileSync(path.join(FIXTURE, 'data', 'vacancies.js'), 'window.VACANCY_FEED = ' + JSON.stringify(feedObj) + ';\n');
   fs.copyFileSync(path.join(ROOT, 'tg-bot.js'), path.join(FIXTURE, 'tg-bot-real.js'));
   fs.writeFileSync(path.join(FIXTURE, 'server-data', 'db.json'), JSON.stringify({ gallery: [], volunteers: [], documents: [], explanations: [], submissions: [] }));
   fs.writeFileSync(path.join(FIXTURE, 'server-data', 'users.json'), JSON.stringify([{ login: 'admin', hash: hashPassword('TestPassword123'), mustChange: false }]));
@@ -129,7 +143,7 @@ async function run() {
 
   child = spawn(process.execPath, ['server.js'], {
     cwd: FIXTURE,
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', TG_TEST_LOG: LOG, DEEPSEEK_API_KEY: '', TG_TOKEN: '', TG_MODERATOR_USERNAME: 'moderator' },
+    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', TG_TEST_LOG: LOG, DEEPSEEK_API_KEY: '', TG_TOKEN: '', TG_MODERATOR_USERNAME: 'moderator', MAIL_TRANSPORT: 'log', MAIL_LOG_FILE: path.join(FIXTURE, 'mail-outbox.log'), MAIL_FROM: 'robot@prostart.by', MAIL_FROM_NAME: 'ПРОСТАРТ' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let serverOutput = '';
@@ -152,6 +166,8 @@ async function run() {
       sphere: 'Производство', pay: 'По договорённости', schedule: 'Полный день', description: 'Описание тестовой вакансии для проверки уведомлений.',
       telegram: '@test_org'
     };
+    const badEmail = await request('POST', '/api/submissions', { ...submission, title: 'Заявка с плохим email', email: 'not-an-email' });
+    assert.equal(badEmail.status, 400, 'Некорректный email организации отклоняется');
     const created = await request('POST', '/api/submissions', submission);
     assert.equal(created.status, 201);
     assert.match(created.body.replyLink, /^https:\/\/t\.me\/prostartbrsmbot\?start=r_[a-f0-9]{16}$/, 'Ответ содержит ссылку для подключения бота организации');
@@ -179,14 +195,41 @@ async function run() {
     const notesBefore = events().filter(x => x.type === 'notifyModerator').length;
     const resp = await request('POST', '/api/responses', respBody);
     assert.equal(resp.status, 201);
-    assert.equal(resp.body.delivered, false, 'Без подключённого чата отклик не доставлен напрямую');
+    assert.equal(resp.body.delivered, false, 'Без подключённого чата и email отклик не доставлен напрямую');
+    assert.equal(resp.body.emailSent, false, 'Без email организации письмо не отправляется');
+    assert.equal(resp.body.telegramDelivered, false, 'Без подключённого чата Telegram не доставляет отклик');
     const note = events().filter(x => x.type === 'notifyModerator').slice(notesBefore).pop();
     assert.ok(note && /@test_teen/.test(note.text) && /start=r_/.test(note.text), 'Модератор получает отклик с @username и ссылкой для подключения бота организации');
-    const stateWithResp = await request('GET', '/api/admin/state', null, session);
+    assert.equal(mailEntries().length, 0, 'Пока email не указан, письма не отправляются');
+
+    /* Email организации: админка задаёт его через /contact, после чего письма уходят на почту. */
+    assert.equal((await request('POST', `/api/admin/submissions/${item.id}/contact`, { email: 'плохой' }, session)).status, 400, 'Некорректный email в админке отклоняется');
+    const contactSet = await request('POST', `/api/admin/submissions/${item.id}/contact`, { email: 'org@test-org.by' }, session);
+    assert.equal(contactSet.status, 200);
+    assert.equal(contactSet.body.email, 'org@test-org.by');
+    let stateWithResp = await request('GET', '/api/admin/state', null, session);
     assert.equal(stateWithResp.body.responses.length, 1, 'Отклик сохраняется в базе и виден в админке');
     assert.equal(stateWithResp.body.responses[0].submissionId, item.id);
     assert.equal(stateWithResp.body.responses[0].telegram, 'test_teen');
     assert.equal(stateWithResp.body.botUsername, 'prostartbrsmbot');
+    const stateItem = stateWithResp.body.submissions.find(x => x.id === item.id);
+    assert.equal(stateItem.email, 'org@test-org.by', 'Email организации сохраняется в заявке');
+    const pubWithEmail = await request('GET', '/api/public');
+    assert.equal(pubWithEmail.body.vacancies.find(v => v.id === 'sub-' + item.id).email, 'org@test-org.by', 'Email организации виден в публичной вакансии');
+    const notesBeforeEmail = events().filter(x => x.type === 'notifyModerator').length;
+    const respEmail = await request('POST', '/api/responses', { ...respBody, name: 'Тест Подросток Email' });
+    assert.equal(respEmail.status, 201);
+    assert.equal(respEmail.body.emailSent, true, 'Отклик отправляется на email организации');
+    assert.equal(respEmail.body.delivered, true, 'Доставка на email считается доставленным откликом');
+    assert.equal(respEmail.body.telegramDelivered, false, 'Без чата Telegram-доставки нет');
+    assert.equal(events().filter(x => x.type === 'notifyModerator').length, notesBeforeEmail, 'Если организация получила письмо, модератора не уведомляем');
+    const orgMails = mailEntries();
+    assert.equal(orgMails.length, 1, 'Письмо организации записано в журнал отправки');
+    assert.equal(orgMails[0].to, 'org@test-org.by');
+    assert.match(orgMails[0].subject, /Отклик на вакансию «Тестовая вакансия для Telegram»/);
+    assert.match(orgMails[0].text, /@test_teen/);
+    assert.match(orgMails[0].text, /Хочу попробовать, свободен после уроков\./);
+    assert.equal(orgMails[0].from, 'robot@prostart.by');
     assert.equal((await request('POST', '/api/responses', { ...respBody, vacancyId: 'sub-0000000000000000' })).status, 404, 'Отклик на несуществующую вакансию отклоняется');
 
     /* Отклики через Telegram-бота: /start r_<token>, v_<id> (заявка организации и вакансия ГСЗ), /cancel, /responses */
@@ -208,22 +251,28 @@ async function run() {
     assert.ok(drafts['920'] && drafts['920'].step === 'name' && drafts['920'].vacancyId === 'sub-' + item.id, 'Deep-link v_sub-… открывает черновик отклика');
     await runBot([tgMsg(920, 'anna_teen', 'Я')]);
     assert.equal(botDrafts()['920'].step, 'name', 'Слишком короткое имя не пропускается');
+    const sendsBeforeName = events().filter(e => e.type === 'botSend').length;
     await runBot([tgMsg(920, 'anna_teen', 'Анна Тестовая')]);
-    assert.equal(botDrafts()['920'].step, 'telegram');
-    await runBot([tgMsg(920, 'anna_teen', 'плохой')]);
-    assert.equal(botDrafts()['920'].step, 'telegram', 'Некорректный username не пропускается');
-    await runBot([tgMsg(920, 'anna_teen', '@anna_teen')]);
-    assert.equal(botDrafts()['920'].step, 'message');
+    assert.equal(botDrafts()['920'].step, 'message', '@username берётся из профиля Telegram автоматически — шаг username пропускается');
+    assert.equal(botDrafts()['920'].telegram, 'anna_teen', 'username из профиля сохраняется в черновике');
+    const nameSends = events().filter(e => e.type === 'botSend').slice(sendsBeforeName).map(e => JSON.parse(e.text));
+    assert.ok(nameSends.some(m => String(m.chatId) === '920' && /@anna_teen/.test(m.text) && /из профиля Telegram/.test(m.text)), 'Бот сообщает, что взял @username из профиля');
+    await runBot([tgMsg(920, 'anna_teen', 'ок')]);
+    assert.equal(botDrafts()['920'].step, 'message', 'Слишком короткое сообщение не пропускается');
     await runBot([tgMsg(920, 'anna_teen', 'Хочу попробовать, свободна после уроков.')]);
     assert.equal(botDrafts()['920'].step, 'confirm');
+    const confirmSends = events().filter(e => e.type === 'botSend').map(e => JSON.parse(e.text));
+    assert.ok(confirmSends.some(m => String(m.chatId) === '920' && /на email org@test-org\.by и в Telegram/.test(m.text) && /соглашаешься передать организации имя, @username и сообщение/.test(m.text)), 'Подтверждение показывает, куда уйдёт отклик, и поясняет согласие');
     let respAdmin = await request('GET', '/api/admin/state', null, session);
-    assert.equal(respAdmin.body.responses.length, 1, 'До подтверждения «да» отклик из бота не сохраняется');
+    assert.equal(respAdmin.body.responses.length, 2, 'До подтверждения «да» отклик из бота не сохраняется');
     const sendsBefore = events().filter(e => e.type === 'botSend').length;
+    const notesBeforeBotOrg = events().filter(e => e.type === 'notifyModerator').length;
+    const mailsBeforeBotOrg = mailEntries().length;
     await runBot([tgMsg(920, 'anna_teen', 'да')]);
     drafts = botDrafts();
     assert.ok(!drafts['920'], 'После отправки черновик удаляется');
     respAdmin = await request('GET', '/api/admin/state', null, session);
-    assert.equal(respAdmin.body.responses.length, 2, 'Отклик из бота сохраняется в db.responses');
+    assert.equal(respAdmin.body.responses.length, 3, 'Отклик из бота сохраняется в db.responses');
     const botOrg = respAdmin.body.responses[0];
     assert.equal(botOrg.submissionId, item.id);
     assert.equal(botOrg.vacancyId, 'sub-' + item.id);
@@ -234,29 +283,36 @@ async function run() {
     assert.equal(botOrg.channel, 'telegram-bot');
     assert.equal(botOrg.sourceName, 'Заявка организации');
     assert.equal(botOrg.name, 'Анна Тестовая');
-    assert.equal(botOrg.telegram, 'anna_teen', 'username из шага Telegram сохраняется без @');
+    assert.equal(botOrg.telegram, 'anna_teen', 'Автоматический username из профиля сохраняется без @');
     assert.equal(botOrg.message, 'Хочу попробовать, свободна после уроков.');
     assert.ok(botOrg.id && botOrg.createdAt);
     const botSends = events().filter(e => e.type === 'botSend').slice(sendsBefore).map(e => JSON.parse(e.text));
     assert.ok(botSends.some(m => String(m.chatId) === '900' && /Анна Тестовая/.test(m.text) && /@anna_teen/.test(m.text)), 'Подключённый чат организации получает отклик из бота');
-    assert.ok(botSends.some(m => String(m.chatId) === '920' && /Отклик отправлен организации/.test(m.text)), 'Подросток получает в боте подтверждение доставки');
+    assert.ok(botSends.some(m => String(m.chatId) === '920' && /Отклик отправлен организации «Тестовая организация»: на email и в Telegram/.test(m.text)), 'Подросток получает подтверждение доставки на email и в Telegram');
+    assert.equal(events().filter(e => e.type === 'notifyModerator').length, notesBeforeBotOrg, 'Если отклик доставлен в чат и на email, модератора не уведомляем');
+    const botOrgMails = mailEntries();
+    assert.equal(botOrgMails.length, mailsBeforeBotOrg + 1, 'Отклик из бота дополнительно отправлен на email организации');
+    assert.equal(botOrgMails.at(-1).to, 'org@test-org.by');
+    assert.match(botOrgMails.at(-1).text, /@anna_teen/);
+    assert.match(botOrgMails.at(-1).subject, /Тестовая вакансия для Telegram/);
 
     await runBot([tgMsg(921, 'boris_teen', '/start ' + botStartParam)]);
     drafts = botDrafts();
     assert.ok(drafts['921'] && drafts['921'].step === 'name' && drafts['921'].vacancyId === gsz.id && drafts['921'].kind === 'external', 'Deep-link v_<gsz-id> открывает черновик отклика на внешнюю вакансию');
     await runBot([tgMsg(921, 'boris_teen', 'Борис Подросток')]);
-    await runBot([tgMsg(921, 'boris_teen', 'да')]);
-    assert.equal(botDrafts()['921'].telegram, 'boris_teen', 'На шаге username «да» подставляет username из Telegram');
+    assert.equal(botDrafts()['921'].step, 'message', 'Для внешней вакансии @username тоже берётся из профиля');
+    assert.equal(botDrafts()['921'].telegram, 'boris_teen', 'username из профиля сохраняется в черновике внешней вакансии');
     await runBot([tgMsg(921, 'boris_teen', 'Интересно попробовать, готов к обучению.')]);
     assert.equal(botDrafts()['921'].step, 'confirm');
     respAdmin = await request('GET', '/api/admin/state', null, session);
-    assert.equal(respAdmin.body.responses.length, 2, 'Черновик ГСЗ не сохраняется до подтверждения');
+    assert.equal(respAdmin.body.responses.length, 3, 'Черновик ГСЗ не сохраняется до подтверждения');
     const notesBeforeGsz = events().filter(e => e.type === 'notifyModerator').length;
     const sendsBeforeGsz = events().filter(e => e.type === 'botSend').length;
+    const mailsBeforeGsz = mailEntries().length;
     await runBot([tgMsg(921, 'boris_teen', 'да')]);
     assert.ok(!botDrafts()['921']);
     respAdmin = await request('GET', '/api/admin/state', null, session);
-    assert.equal(respAdmin.body.responses.length, 3);
+    assert.equal(respAdmin.body.responses.length, 4);
     const botGsz = respAdmin.body.responses[0];
     assert.equal(botGsz.kind, 'external');
     assert.equal(botGsz.submissionId, '');
@@ -271,11 +327,18 @@ async function run() {
     assert.equal(botGsz.telegram, 'boris_teen');
     assert.equal(botGsz.name, 'Борис Подросток');
     assert.equal(botGsz.message, 'Интересно попробовать, готов к обучению.');
+    const gszMails = mailEntries();
+    assert.equal(gszMails.length, mailsBeforeGsz + 1, 'Письмо работодателю внешней вакансии отправлено на contactEmail из фида');
+    assert.equal(gszMails.at(-1).to, 'employer@example.by');
+    assert.match(gszMails.at(-1).subject, /внешняя вакансия/);
+    assert.match(gszMails.at(-1).text, /@boris_teen/);
+    assert.match(gszMails.at(-1).text, new RegExp(gsz.title.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const gszNote = events().filter(e => e.type === 'notifyModerator').slice(notesBeforeGsz).pop();
     assert.ok(gszNote && /внешнюю вакансию/.test(gszNote.text) && gszNote.text.includes(gsz.title) && /@boris_teen/.test(gszNote.text) && /Передай отклик работодателю/.test(gszNote.text), 'Куратор/модератор получает отклик на внешнюю вакансию');
+    assert.match(gszNote.text, /Письмо работодателю отправлено на employer@example\.by/, 'Куратор видит, что письмо работодателю отправлено');
     assert.ok(gszNote.text.includes(gsz.gszUrl || gsz.sourceUrl), 'В уведомлении куратору есть ссылка на первоисточник');
     const gszSends = events().filter(e => e.type === 'botSend').slice(sendsBeforeGsz).map(e => JSON.parse(e.text));
-    assert.ok(gszSends.some(m => String(m.chatId) === '921' && /Отклик сохранён и передан куратору/.test(m.text)), 'Подростку приходит подтверждение, что отклик передан куратору');
+    assert.ok(gszSends.some(m => String(m.chatId) === '921' && /Отклик отправлен работодателю на email и передан куратору ПРОСТАРТ/.test(m.text)), 'Подростку приходит подтверждение, что письмо ушло работодателю и отклик передан куратору');
 
     await runBot([tgMsg(922, 'olga_teen', '/start ' + botStartParam)]);
     assert.ok(botDrafts()['922']);
@@ -286,13 +349,23 @@ async function run() {
     await runBot([
       tgMsg(922, 'olga_teen', '/start v_sub-' + item.id),
       tgMsg(922, 'olga_teen', 'Ольга Тестовая'),
-      tgMsg(922, 'olga_teen', 'olga_teen'),
       tgMsg(922, 'olga_teen', 'Сообщение для отмены на подтверждении.'),
       tgMsg(922, 'olga_teen', 'нет')
     ]);
     assert.ok(!botDrafts()['922'], '«нет» на подтверждении удаляет черновик');
+    /* Профиль без @username: бот просит ввести username вручную. */
+    await runBot([tgMsgAnon(923, '/start ' + botStartParam)]);
+    await runBot([tgMsgAnon(923, 'Ручной Подросток')]);
+    assert.equal(botDrafts()['923'].step, 'telegram', 'Без @username в профиле бот просит username вручную');
+    await runBot([tgMsgAnon(923, 'плохой')]);
+    assert.equal(botDrafts()['923'].step, 'telegram', 'Некорректный username не пропускается');
+    await runBot([tgMsgAnon(923, '@manual_teen')]);
+    assert.equal(botDrafts()['923'].step, 'message');
+    assert.equal(botDrafts()['923'].telegram, 'manual_teen');
+    await runBot([tgMsgAnon(923, '/cancel')]);
+    assert.ok(!botDrafts()['923']);
     respAdmin = await request('GET', '/api/admin/state', null, session);
-    assert.equal(respAdmin.body.responses.length, 3, 'Отменённые черновики не попадают в db.responses');
+    assert.equal(respAdmin.body.responses.length, 4, 'Отменённые черновики не попадают в db.responses');
 
     const orgSendsBefore = events().filter(e => e.type === 'botSend').length;
     await runBot([tgMsg(900, 'test_org', '/responses')]);

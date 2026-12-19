@@ -218,6 +218,17 @@ assert.equal(gszDetail.h1, 'Официант');
 assert.equal(gszDetail.employer, 'ОАО «Гостиница»');
 assert.ok(gszDetail.rows.some(r => r[0] === gszAgeKey && r[1] === 'с 16 до 18 лет'));
 assert.match(gszDetail.rows.find(r => r[0] === 'Обязанности')[1], /Обслуживание посетителей\nПриём заказов/);
+assert.equal(gszDetail.contactEmail, '', 'Без почты в карточке contactEmail не добавляется');
+const gszDetailWithEmail = importer.parseGszDetail(gszDetailFixture('Официант', 'ОАО «Гостиница»', [
+  [gszAgeKey, 'с 16 до 18 лет'], ['Режим рабочего времени', 'Одна смена']
+], '<h2>Контактное лицо по вакансии</h2><div class="row"><div class="col-6"><p>E-mail</p></div><div class="col-6"><a href="mailto:mmz.servis@mmz.by">mmz.servis@mmz.by</a></div></div>'));
+assert.equal(gszDetailWithEmail.contactEmail, 'mmz.servis@mmz.by', 'Email работодателя берётся из mailto:-ссылки карточки ГСЗ');
+assert.equal(importer.parseGszDetail('<p>E-mail: HR@Example.by</p>').contactEmail, 'hr@example.by', 'Email берётся и из строки «E-mail»');
+assert.equal(importer.parseGszDetail('<p>E-mail: not-an-email</p>').contactEmail, '');
+assert.equal(importer.extractEmail('mailto:Test@Example.by?subject=Hi'), 'test@example.by');
+assert.equal(importer.normalizeItem({ title: 'Курьер', contactEmail: 'Boss@Example.by' }).contactEmail, 'boss@example.by');
+assert.equal(importer.normalizeItem({ title: 'Курьер', contactEmail: 'плохо' }).contactEmail, undefined);
+const gszDetailMail = { ...gszDetail, contactEmail: 'mmz.servis@mmz.by' };
 
 const gszList = [
   { href: '/registration/vacancy/u-1/', title: 'Официант', employer: 'Откликнуться', salary: '' },
@@ -235,7 +246,7 @@ const gszList = [
   { href: '/registration/vacancy/u-13/', title: 'Дворник' }
 ];
 const gszDetails = {
-  '/registration/vacancy/u-1/': gszDetail,
+  '/registration/vacancy/u-1/': gszDetailMail,
   '/registration/vacancy/u-2/': importer.parseGszDetail(gszDetailFixture('Уборщик помещений', 'Детский центр', [
     [gszAgeKey, 'с 14 до 16 лет'],
     ['Режим рабочего времени', 'Одна смена'],
@@ -300,6 +311,7 @@ assert.equal(gszWaitress.sourceId, 'gsz');
 assert.equal(gszWaitress.sourceName, 'gsz.gov.by');
 assert.equal(gszWaitress.sourceUrl, 'https://gsz.gov.by/registration/vacancy/u-1/');
 assert.equal(gszWaitress.gszUrl, 'https://gsz.gov.by/registration/vacancy/u-1/');
+assert.equal(gszWaitress.contactEmail, 'mmz.servis@mmz.by', 'Email работодателя из карточки попадает в фид');
 assert.equal(gszWaitress.external, true);
 assert.equal(gszWaitress.status, 'open');
 assert.ok(gszWaitress.requirements.includes('Возраст: с 16 до 18 лет'));
@@ -307,6 +319,7 @@ assert.ok(gszWaitress.requirements.includes('Образование: Общее 
 assert.match(gszWaitress.description, /Обязанности: Обслуживание посетителей/);
 assert.match(gszWaitress.short, /Обслуживание посетителей/);
 const gszCleaner14 = gszItems.find(x => x.id === 'gsz-u-2');
+assert.equal(gszCleaner14.contactEmail, undefined, 'Без почты в карточке поле не добавляется');
 assert.equal(gszCleaner14.city, 'Борисов');
 assert.equal(gszCleaner14.ageLabel, 'с 14 до 16 лет');
 assert.equal(gszCleaner14.minAge, 14);

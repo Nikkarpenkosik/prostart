@@ -142,6 +142,8 @@ function tg_resolve_vacancy(string $id): ?array {
                 'title' => (string)($s['title'] ?? ''),
                 'employer' => (string)($s['employer'] ?? ''),
                 'city' => (string)($s['city'] ?? ''),
+                'email' => (string)($s['email'] ?? ''),
+                'hasChat' => !empty($s['chatId']),
                 'sourceName' => 'Заявка организации',
                 'sourceUrl' => '',
                 'gszUrl' => (string)($s['gszUrl'] ?? ''),
@@ -165,6 +167,7 @@ function tg_resolve_vacancy(string $id): ?array {
             'title' => (string)($v['title'] ?? ''),
             'employer' => (string)($v['employer'] ?? ''),
             'city' => (string)($v['city'] ?? ''),
+            'contactEmail' => (string)($v['contactEmail'] ?? ''),
             'sourceName' => (string)($v['sourceName'] ?? ''),
             'sourceUrl' => (string)($v['sourceUrl'] ?? ''),
             'gszUrl' => (string)($v['gszUrl'] ?? ''),
@@ -173,7 +176,63 @@ function tg_resolve_vacancy(string $id): ?array {
     return null;
 }
 
-/* Сохранить отклик из бота в db.responses и доставить: чату организации или куратору (модератору). */
+/* Куда уйдёт отклик — человекочитаемое пояснение для шагов бота. */
+function tg_delivery_note(array $vacancy): string {
+    if (($vacancy['kind'] ?? '') === 'org') {
+        $email = trim((string)($vacancy['email'] ?? ''));
+        $hasChat = !empty($vacancy['hasChat']);
+        $who = (string)($vacancy['employer'] ?? '');
+        if ($email !== '' && $hasChat) return "Отклик уйдёт организации «{$who}» на email {$email} и в Telegram.";
+        if ($email !== '') return "Отклик уйдёт на email организации: {$email}.";
+        if ($hasChat) return "Отклик уйдёт в Telegram организации «{$who}».";
+        return 'Организация пока не указала email и не подключила Telegram — отклик сохранится, его передаст куратор ПРОСТАРТ.';
+    }
+    $src = (string)($vacancy['sourceName'] ?? '') !== '' ? (string)$vacancy['sourceName'] : 'источника';
+    $ce = trim((string)($vacancy['contactEmail'] ?? ''));
+    if ($ce !== '') return "Вакансия внешняя (сайт {$src}). Отклик уйдёт работодателю на email {$ce} и куратору ПРОСТАРТ.";
+    return "Вакансия внешняя (сайт {$src}) — отклик получит куратор ПРОСТАРТ и передаст работодателю.";
+}
+
+/* Доставить сохранённый отклик: Telegram-чат организации / email / куратору (модератору). */
+function tg_deliver_response(array $vacancy, array $item, ?array $sub, string $text): array {
+    $telegramDelivered = false;
+    $emailSent = false;
+    $emailError = '';
+    $teenLink = 'https://t.me/' . (string)$item['telegram'];
+    if (($vacancy['kind'] ?? '') === 'org') {
+        if ($sub && !empty($sub['chatId'])) {
+            $sent = tg_send($sub['chatId'], $text);
+            $telegramDelivered = is_array($sent) && !empty($sent['ok']);
+        }
+        $email = trim((string)($sub['email'] ?? ''));
+        if ($email !== '') {
+            $mr = send_response_email($vacancy, $item, $email, false);
+            $emailSent = !empty($mr['sent']);
+            $emailError = (string)($mr['error'] ?? '');
+        }
+        if (!$telegramDelivered && !$emailSent) {
+            $extra = $email !== '' ? "\n\n⚠️ Письмо на email организации не отправлено" . ($emailError !== '' ? ': ' . $emailError : '') . ' — перешли ей отклик.' : '';
+            $replyLink = 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . ($sub['replyToken'] ?? '');
+            tg_notify_moderator($text . $extra . "\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: {$replyLink}");
+        }
+    } else {
+        $email = trim((string)($vacancy['contactEmail'] ?? ''));
+        if ($email !== '') {
+            $mr = send_response_email($vacancy, $item, $email, true);
+            $emailSent = !empty($mr['sent']);
+            $emailError = (string)($mr['error'] ?? '');
+        }
+        $src = ($item['gszUrl'] ?? '') !== '' ? (string)$item['gszUrl'] : (string)($item['sourceUrl'] ?? '');
+        $linkLine = $src !== '' ? "\n\nВакансия: {$src}" : '';
+        $mailLine = $email !== ''
+            ? ($emailSent ? "\n📧 Письмо работодателю отправлено на {$email}." : "\n⚠️ Письмо работодателю на {$email} не отправлено" . ($emailError !== '' ? ': ' . $emailError : '') . '.')
+            : '';
+        tg_notify_moderator("📥 Отклик через бота на внешнюю вакансию «{$vacancy['title']}» ({$item['sourceName']})\n{$vacancy['employer']} · {$vacancy['city']}{$linkLine}\n\n👤 {$item['name']}\n💬 @{$item['telegram']}\n\n{$item['message']}\n\nНаписать: {$teenLink}\nПередай отклик работодателю и напиши подростку в Telegram.{$mailLine}");
+    }
+    return ['delivered' => $telegramDelivered || $emailSent, 'telegramDelivered' => $telegramDelivered, 'emailSent' => $emailSent, 'emailError' => $emailError];
+}
+
+/* Сохранить отклик из бота в db.responses и доставить: email/чат организации или куратору (модератору). */
 function tg_store_response(array $vacancy, array $draft, $chatId): array {
     $item = [
         'id' => new_id(),
@@ -205,23 +264,9 @@ function tg_store_response(array $vacancy, array $draft, $chatId): array {
         array_unshift($db['responses'], $item);
         if (count($db['responses']) > 5000) $db['responses'] = array_slice($db['responses'], 0, 5000);
     });
-    $delivered = false;
     $text = "📬 Новый отклик на «{$vacancy['title']}»\n{$vacancy['employer']} · {$vacancy['city']}\n\n👤 {$item['name']}\n💬 @{$item['telegram']}\n\n{$item['message']}\n\nНаписать: https://t.me/{$item['telegram']}";
-    if ($vacancy['kind'] === 'org') {
-        if ($sub && !empty($sub['chatId'])) {
-            $sent = tg_send($sub['chatId'], $text);
-            $delivered = is_array($sent) && !empty($sent['ok']);
-        }
-        if (!$delivered) {
-            $replyLink = 'https://t.me/' . TG_BOT_USERNAME . '?start=r_' . ($sub['replyToken'] ?? '');
-            tg_notify_moderator($text . "\n\n⚠️ Организация ещё не подключила бота — перешли ей ссылку: {$replyLink}");
-        }
-    } else {
-        $src = $item['gszUrl'] !== '' ? $item['gszUrl'] : $item['sourceUrl'];
-        $linkLine = $src !== '' ? "\n\nВакансия: {$src}" : '';
-        tg_notify_moderator("📥 Отклик через бота на внешнюю вакансию «{$vacancy['title']}» ({$item['sourceName']})\n{$vacancy['employer']} · {$vacancy['city']}{$linkLine}\n\n👤 {$item['name']}\n💬 @{$item['telegram']}\n\n{$item['message']}\n\nНаписать: https://t.me/{$item['telegram']}\nПередай отклик работодателю и напиши подростку в Telegram.");
-    }
-    return ['delivered' => $delivered, 'kind' => $vacancy['kind']];
+    $res = tg_deliver_response($vacancy, $item, $sub, $text);
+    return ['delivered' => $res['delivered'], 'telegramDelivered' => $res['telegramDelivered'], 'emailSent' => $res['emailSent'], 'kind' => $vacancy['kind']];
 }
 
 /* Последние отклики для чата модератора/куратора (включая отклики на внешние вакансии). */
@@ -273,14 +318,22 @@ function tg_handle_draft_message($chatId, string $text, array $draft, array $fro
             return;
         }
         $draft['name'] = $name;
+        $selfTg = (string)($from['username'] ?? '');
+        if (preg_match('/^[A-Za-z0-9_]{4,32}$/', $selfTg)) {
+            // @username читается из профиля Telegram автоматически — шаг с ручным вводом не нужен.
+            $draft['telegram'] = $selfTg;
+            $draft['step'] = 'message';
+            tg_set_draft($chatId, $draft);
+            tg_send($chatId, "Шаг 2. Твой Telegram — @{$selfTg} (взяли из профиля Telegram). Напиши сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).");
+            return;
+        }
         $draft['step'] = 'telegram';
         tg_set_draft($chatId, $draft);
-        $self = !empty($from['username']) ? ' Можно написать «да» — подставим @' . $from['username'] . '.' : '';
-        tg_send($chatId, "Шаг 2 из 4. Твой Telegram (@username) — туда напишет организация или куратор.{$self}\nНапиши username без @ (4–32 латинские буквы, цифры или _).");
+        tg_send($chatId, 'Шаг 2. В профиле Telegram не указан @username — напиши username без @ (4–32 латинские буквы, цифры или _). Туда напишет организация или куратор.');
         return;
     }
     if ($step === 'telegram') {
-        $tg = (in_array($low, ['да', 'yes', 'ok'], true) && !empty($from['username'])) ? (string)$from['username'] : ltrim($text, '@');
+        $tg = ltrim($text, '@');
         if (!preg_match('/^[A-Za-z0-9_]{4,32}$/', $tg)) {
             tg_send($chatId, 'Не похоже на username Telegram. Пример: @ivan_teens (4–32 латинские буквы, цифры или _). Напиши ещё раз:');
             return;
@@ -288,7 +341,7 @@ function tg_handle_draft_message($chatId, string $text, array $draft, array $fro
         $draft['telegram'] = $tg;
         $draft['step'] = 'message';
         tg_set_draft($chatId, $draft);
-        tg_send($chatId, 'Шаг 3 из 4. Сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).');
+        tg_send($chatId, 'Шаг 3. Сообщение: пара слов о себе и почему тебе интересна эта вакансия (от 5 до 800 символов).');
         return;
     }
     if ($step === 'message') {
@@ -301,10 +354,8 @@ function tg_handle_draft_message($chatId, string $text, array $draft, array $fro
         $draft['message'] = $message;
         $draft['step'] = 'confirm';
         tg_set_draft($chatId, $draft);
-        $where = $vacancy['kind'] === 'org'
-            ? 'Отклик получит организация «' . $vacancy['employer'] . '» в Telegram.'
-            : 'Вакансия внешняя (сайт ' . ($vacancy['sourceName'] !== '' ? $vacancy['sourceName'] : 'источника') . ') — отклик получит куратор ПРОСТАРТ и передаст работодателю.';
-        tg_send($chatId, "Шаг 4 из 4. Проверь отклик:\n\nВакансия: «{$vacancy['title']}»\n{$vacancy['employer']} · {$vacancy['city']}\nИмя: {$draft['name']}\nTelegram: @{$draft['telegram']}\nСообщение: {$draft['message']}\n\n{$where}\nОтправляем? Напиши «да» или «нет».");
+        $note = tg_delivery_note($vacancy);
+        tg_send($chatId, "Проверь отклик:\n\nВакансия: «{$vacancy['title']}»\n{$vacancy['employer']} · {$vacancy['city']}\nИмя: {$draft['name']}\nTelegram: @{$draft['telegram']}\nСообщение: {$draft['message']}\n\n{$note}\nПодтверждая, ты соглашаешься передать организации имя, @username и сообщение.\nОтправляем? Напиши «да» или «нет».");
         return;
     }
     if ($step === 'confirm') {
@@ -328,10 +379,20 @@ function tg_handle_draft_message($chatId, string $text, array $draft, array $fro
             throw $e;
         }
         tg_set_draft($chatId, null);
-        if ($res['kind'] === 'org' && !empty($res['delivered'])) {
-            tg_send($chatId, "✅ Отклик отправлен организации «{$vacancy['employer']}». Она напишет тебе в Telegram @{$draft['telegram']}.");
-        } elseif ($res['kind'] === 'org') {
-            tg_send($chatId, "✅ Отклик сохранён. Организация пока не получила его в Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram @{$draft['telegram']}.");
+        if ($res['kind'] === 'org') {
+            $employer = (string)$vacancy['employer'];
+            $teen = (string)$draft['telegram'];
+            if (!empty($res['emailSent']) && !empty($res['telegramDelivered'])) {
+                tg_send($chatId, "✅ Отклик отправлен организации «{$employer}»: на email и в Telegram. Она напишет тебе в Telegram @{$teen}.");
+            } elseif (!empty($res['emailSent'])) {
+                tg_send($chatId, "✅ Отклик отправлен организации «{$employer}» на email. Она напишет тебе в Telegram @{$teen}.");
+            } elseif (!empty($res['telegramDelivered'])) {
+                tg_send($chatId, "✅ Отклик отправлен организации «{$employer}» в Telegram. Она напишет тебе в Telegram @{$teen}.");
+            } else {
+                tg_send($chatId, "✅ Отклик сохранён. Организация не указала email и пока не подключила Telegram — куратор ПРОСТАРТ передаст ей отклик и напишет тебе в Telegram @{$teen}.");
+            }
+        } elseif (!empty($res['emailSent'])) {
+            tg_send($chatId, "✅ Отклик отправлен работодателю на email и передан куратору ПРОСТАРТ. Он напишет тебе в Telegram @{$draft['telegram']}, если понадобится уточнить детали.");
         } else {
             tg_send($chatId, "✅ Отклик сохранён и передан куратору ПРОСТАРТ. Он передаст его работодателю (сайт {$vacancy['sourceName']}) и напишет тебе в Telegram @{$draft['telegram']}, если понадобится уточнить детали.");
         }
@@ -380,10 +441,8 @@ function tg_handle_message(array $msg): void {
                 return;
             }
             tg_set_draft($chatId, ['vacancyId' => $vacancy['id'], 'kind' => $vacancy['kind'], 'step' => 'name', 'name' => '', 'telegram' => '', 'message' => '', 'startedAt' => iso_now()]);
-            $where = $vacancy['kind'] === 'org'
-                ? 'Отклик уйдёт в Telegram организации «' . $vacancy['employer'] . '» после подтверждения.'
-                : 'Это внешняя вакансия с сайта ' . ($vacancy['sourceName'] !== '' ? $vacancy['sourceName'] : 'источника') . '. Отклик сохранится в ПРОСТАРТ и уйдёт куратору — он передаст его работодателю.';
-            tg_send($chatId, "📝 Отклик на «{$vacancy['title']}»\n{$vacancy['employer']} · {$vacancy['city']}\n\n{$where}\n\nШаг 1 из 4. Как тебя зовут? Напиши имя (от 2 до 60 символов).\nОтменить: /cancel");
+            $note = tg_delivery_note($vacancy);
+            tg_send($chatId, "📝 Отклик на «{$vacancy['title']}»\n{$vacancy['employer']} · {$vacancy['city']}\n\n{$note}\n\nШаг 1. Как тебя зовут? Напиши имя (от 2 до 60 символов).\nОтменить: /cancel");
             return;
         }
         tg_set_draft($chatId, null);

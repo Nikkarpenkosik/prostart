@@ -17,6 +17,7 @@
   function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.gallery && d.volunteers && d.submissions) { if (!d.documents) d.documents = clone((window.SEED_CONTENT || {}).documents || []); if (!d.explanations) d.explanations = []; if (!d.responses) d.responses = []; for (const s of d.submissions) if (s && !s.replyToken) s.replyToken = replyToken(); return d; } } catch { /* пусто */ } return seed(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw fail(507, 'Память браузера заполнена. Нажми «Сбросить демо» вверху.'); } }
   const str = (v, max, label, req) => { const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if (req && !s) throw fail(400, `${label}: обязательное поле`); if (s.length > max) throw fail(400, `${label}: не длиннее ${max} символов`); return s; };
+  const validEmail = s => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s);
   const url = (v, label) => { const s = str(v, 300, label); if (!s) return ''; try { const u = new URL(s); if (!/^https?:$/.test(u.protocol)) throw 0; return u.href; } catch { throw fail(400, `${label}: некорректная ссылка`); } };
   const aiKey = t => String(t).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const authed = () => sessionStorage.getItem(SKEY) === '1';
@@ -30,7 +31,7 @@
     });
   }
   const pubVacancy = s => ({ id: 'sub-' + s.id, title: s.title, employer: s.employer, city: s.city, category: s.sphere || s.catalogCategory, catalogCategory: s.catalogCategory, pay: s.pay, schedule: s.schedule || 'График уточняется',
-    short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description, description: s.description, tag: s.offerType === 'vacancy' ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false, internal: true, acceptsResponses: true, sourceName: 'Заявка организации' });
+    short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description, description: s.description, tag: s.offerType === 'vacancy' ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false, internal: true, acceptsResponses: true, sourceName: 'Заявка организации', email: s.email || '' });
   const DEMO_BOT = 'prostartbrsmbot';
   const botLink = s => s && s.replyToken ? `https://t.me/${DEMO_BOT}?start=r_${s.replyToken}` : '';
   const move = (list, id, dir) => { const i = list.findIndex(x => x.id === id); if (i < 0) throw fail(404, 'Не найдено'); const j = dir === 'up' ? i - 1 : i + 1; if (j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]]; };
@@ -58,8 +59,10 @@
     if (offerType === 'vacancy') { if (!gszUrl) throw fail(400, 'Для обычной вакансии нужна ссылка на запись в банке вакансий ГСЗ'); const u = new URL(gszUrl); if (u.hostname !== 'gsz.gov.by' || u.protocol !== 'https:') throw fail(400, 'Ссылка должна вести на https://gsz.gov.by/…'); }
     const tg = str(b.telegram, 40, 'Telegram организации').replace(/^@+/, '');
     if (tg && !/^[A-Za-z0-9_]{4,32}$/.test(tg)) throw fail(400, 'Telegram организации: укажи имя пользователя вида @organization');
+    const email = str(b.email, 120, 'Email организации');
+    if (email && !validEmail(email)) throw fail(400, 'Email организации: некорректный адрес');
     const replyToken = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-    return { id: uid(), status: 'pending', createdAt: new Date().toISOString(), replyToken, telegram: tg, offerType, catalogCategory: cat, gszUrl, title: str(b.title, 100, 'Название', 1), employer: str(b.employer, 100, 'Организация', 1), city: str(b.city, 60, 'Город', 1), sphere: str(b.sphere, 60, 'Сфера'), pay: str(b.pay, 80, 'Оплата / условия', 1), schedule: str(b.schedule, 80, 'График'), description: String(b.description || '').trim().slice(0, 1200) || (() => { throw fail(400, 'Описание: обязательное поле'); })() };
+    return { id: uid(), status: 'pending', createdAt: new Date().toISOString(), replyToken, telegram: tg, email, offerType, catalogCategory: cat, gszUrl, title: str(b.title, 100, 'Название', 1), employer: str(b.employer, 100, 'Организация', 1), city: str(b.city, 60, 'Город', 1), sphere: str(b.sphere, 60, 'Сфера'), pay: str(b.pay, 80, 'Оплата / условия', 1), schedule: str(b.schedule, 80, 'График'), description: String(b.description || '').trim().slice(0, 1200) || (() => { throw fail(400, 'Описание: обязательное поле'); })() };
   }
   function response(b) {
     if (b.website) return null;
@@ -82,11 +85,11 @@
     }
     if (route === 'submissions' && method === 'POST') { const it = submission(b); let replyLink = ''; if (it) { db.submissions.unshift(it); save(); replyLink = botLink(it); } return { ok: true, replyLink }; }
     if (route === 'responses' && method === 'POST') {
-      const it = response(b); if (!it) return { ok: true, delivered: false };
+      const it = response(b); if (!it) return { ok: true, delivered: false, telegramDelivered: false, emailSent: false };
       const sub = db.submissions.find(s => s.id === it.submissionId);
       if (!sub || sub.status !== 'approved') throw fail(404, 'Вакансия не найдена или снята с публикации');
       db.responses = db.responses || []; db.responses.unshift(it); save();
-      return { ok: true, delivered: false };
+      return { ok: true, delivered: false, telegramDelivered: false, emailSent: false };
     }
     if (route === 'admin/login' && method === 'POST') {
       if (String(b.login).trim().toLowerCase() !== DEMO_LOGIN || b.password !== DEMO_PASS) throw fail(401, 'Неверный логин или пароль');
@@ -131,6 +134,12 @@
       if (m[2]) { move(db.volunteers, m[1], b.dir); save(); return { ok: true }; }
       if (method === 'PUT') { db.volunteers[i] = squad(b, db.volunteers[i]); save(); return db.volunteers[i]; }
       if (method === 'DELETE') { db.volunteers.splice(i, 1); save(); return { ok: true }; }
+    }
+    if ((m = /^admin\/submissions\/([^/]+)\/contact$/.exec(route)) && method === 'POST') {
+      const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw fail(404, 'Не найдено');
+      const email = str(b.email, 120, 'Email организации');
+      if (email && !validEmail(email)) throw fail(400, 'Email организации: некорректный адрес');
+      db.submissions[i].email = email; save(); return { ok: true, email };
     }
     if ((m = /^admin\/submissions\/([^/]+)(\/decision)?$/.exec(route))) {
       const i = db.submissions.findIndex(x => x.id === m[1]); if (i < 0) throw fail(404, 'Не найдено');

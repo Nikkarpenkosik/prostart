@@ -97,6 +97,10 @@ const SUBMISSION = {
 function readFixtureJson(name) {
   return JSON.parse(fs.readFileSync(path.join(FIXTURE, 'server-data', name), 'utf8'));
 }
+function mailLog() {
+  try { return fs.readFileSync(path.join(FIXTURE, 'server-data', 'mail-outbox.log'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+  catch { return []; }
+}
 const FEED_ITEMS = (() => {
   const raw = fs.readFileSync(path.join(ROOT, 'data', 'vacancies.js'), 'utf8');
   return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).items;
@@ -133,6 +137,16 @@ async function run() {
   }
   fs.writeFileSync(path.join(dataDir, 'tg-bot.json'), JSON.stringify({ moderatorChatId: null, subscribers: [] }));
 
+  /* В копии фида добавляем email работодателя ГСЗ, чтобы проверить письмо по внешней вакансии. */
+  const fixtureFeedPath = path.join(FIXTURE, 'data', 'vacancies.js');
+  const fixtureFeedRaw = fs.readFileSync(fixtureFeedPath, 'utf8');
+  const fixtureFeed = JSON.parse(fixtureFeedRaw.slice(fixtureFeedRaw.indexOf('{'), fixtureFeedRaw.lastIndexOf('}') + 1));
+  const fixtureExt = fixtureFeed.items.find(v => v && v.id === FEED_ITEM.id);
+  if (fixtureExt) {
+    fixtureExt.contactEmail = 'gsz-emp@example.by';
+    fs.writeFileSync(fixtureFeedPath, 'window.VACANCY_FEED = ' + JSON.stringify(fixtureFeed) + ';\n');
+  }
+
   const hashRun = phpRun(['-r', "echo password_hash('AdminPass12345', PASSWORD_DEFAULT);"]);
   assert.equal(hashRun.status, 0, 'Не удалось вычислить хэш пароля через PHP: ' + hashRun.stderr);
   const adminHash = hashRun.stdout.trim();
@@ -141,7 +155,7 @@ async function run() {
 
   child = spawn(PHP_BIN, [...phpArgs(), '-S', `127.0.0.1:${PORT}`, 'router.php'], {
     cwd: FIXTURE,
-    env: { ...process.env, TG_TOKEN: '', DEEPSEEK_API_KEY: '', TG_WEBHOOK_SECRET: 'test-secret' },
+    env: { ...process.env, TG_TOKEN: '', DEEPSEEK_API_KEY: '', TG_WEBHOOK_SECRET: 'test-secret', MAIL_TRANSPORT: 'log', MAIL_LOG_FILE: path.join(FIXTURE, 'server-data', 'mail-outbox.log'), MAIL_FROM: 'robot-php@prostart.by' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   child.stdout.on('data', chunk => { serverOutput += chunk; });
@@ -193,6 +207,9 @@ async function run() {
     const badTgOrg = await request('POST', '/api/submissions', { ...SUBMISSION, telegram: 'not valid!' });
     assert.equal(badTgOrg.status, 400, 'Некорректный Telegram организации отклоняется');
     assert.match(badTgOrg.body.error, /Telegram организации/);
+    const badEmailOrg = await request('POST', '/api/submissions', { ...SUBMISSION, email: 'not-an-email' });
+    assert.equal(badEmailOrg.status, 400, 'Некорректный email организации отклоняется');
+    assert.match(badEmailOrg.body.error, /Email организации/);
 
     /* 4. Вход в админку и сессии */
     const wrongLogin = await request('POST', '/api/admin/login', { login: 'admin', password: 'WrongPassword1' });
@@ -431,7 +448,8 @@ async function run() {
 
     const resp1 = await request('POST', '/api/responses', respBody);
     assert.equal(resp1.status, 201);
-    assert.deepEqual(resp1.body, { ok: true, delivered: false }, 'Без подключённого чата отклик сохраняется, но не доставляется');
+    assert.deepEqual(resp1.body, { ok: true, delivered: false, telegramDelivered: false, emailSent: false }, 'Без подключённого чата и email отклик сохраняется, но не доставляется');
+    assert.equal(mailLog().length, 0, 'Пока email организации не задан, письма не отправляются');
     dbNow = readFixtureJson('db.json');
     assert.equal(dbNow.responses.length, 1);
     assert.equal(dbNow.responses[0].submissionId, orgSub.id);
@@ -464,11 +482,31 @@ async function run() {
     assert.equal(respLimited.status, 429, 'Четвёртый отклик за час отклоняется');
     assert.match(respLimited.body.error, /Слишком много откликов/);
 
-    /* После подключения чата отклик уходит в чат организации (без TG_TOKEN доставка не подтверждается) */
+    /* Email организации: админка задаёт его через /contact, после чего отклики уходят на почту. */
+    const badContact = await request('POST', `/api/admin/submissions/${orgSub.id}/contact`, { email: 'плохой' }, session);
+    assert.equal(badContact.status, 400, 'Некорректный email в админке отклоняется');
+    const contactSet = await request('POST', `/api/admin/submissions/${orgSub.id}/contact`, { email: 'org-php@test.by' }, session);
+    assert.equal(contactSet.status, 200);
+    assert.equal(contactSet.body.email, 'org-php@test.by');
+    orgState = await request('GET', '/api/admin/state', null, session);
+    assert.equal(orgState.body.submissions.find(x => x.id === orgSub.id).email, 'org-php@test.by', 'Email организации сохраняется в заявке');
+    assert.equal((await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id).email, 'org-php@test.by', 'Email организации виден в /api/public');
+
+    /* После подключения чата отклик уходит на email (в журнал) и в чат организации; без TG_TOKEN доставка в Telegram не подтверждается */
     fs.rmSync(path.join(dataDir, 'rate.json'), { force: true });
     const respAfterLink = await request('POST', '/api/responses', { ...respBody, name: 'После подключения', telegram: '@linked_teen' });
     assert.equal(respAfterLink.status, 201);
-    assert.equal(respAfterLink.body.delivered, false);
+    assert.equal(respAfterLink.body.delivered, true, 'Письмо на email считается доставленным откликом');
+    assert.equal(respAfterLink.body.emailSent, true, 'Отклик отправлен на email организации');
+    assert.equal(respAfterLink.body.telegramDelivered, false, 'Без TG_TOKEN Telegram-чат не подтверждает доставку');
+    const mailsAfterLink = mailLog();
+    assert.equal(mailsAfterLink.length, 1, 'Письмо организации записано в журнал отправки');
+    assert.equal(mailsAfterLink[0].to, 'org-php@test.by');
+    assert.equal(mailsAfterLink[0].from, 'robot-php@prostart.by');
+    assert.match(mailsAfterLink[0].subject, /Отклик на вакансию «Заявка организации с откликами»/);
+    assert.match(mailsAfterLink[0].text, /@linked_teen/);
+    assert.match(mailsAfterLink[0].text, /Хочу попробовать эту работу, свободен после уроков\./);
+    dbNow = readFixtureJson('db.json');
     dbNow = readFixtureJson('db.json');
     assert.equal(dbNow.responses.length, 4);
     assert.equal(dbNow.responses[0].name, 'После подключения', 'Новые отклики — в начале списка');
@@ -492,14 +530,15 @@ async function run() {
     await tgHook(tgMsg(21, botChat, 'anna_teen', 'Я'));
     assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'name', 'Слишком короткое имя не пропускается');
     await tgHook(tgMsg(22, botChat, 'anna_teen', 'Анна Тестовая'));
-    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'telegram');
-    await tgHook(tgMsg(23, botChat, 'anna_teen', 'плохой'));
-    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'telegram', 'Некорректный username не пропускается');
-    await tgHook(tgMsg(24, botChat, 'anna_teen', '@anna_teen'));
-    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'message');
+    draft = readFixtureJson('tg-bot.json').drafts[String(botChat)];
+    assert.equal(draft.step, 'message', 'PHP-бот берёт @username из профиля Telegram и пропускает шаг username');
+    assert.equal(draft.telegram, 'anna_teen', 'username из профиля сохраняется в черновике');
+    await tgHook(tgMsg(23, botChat, 'anna_teen', 'ок'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'message', 'Слишком короткое сообщение не пропускается');
     await tgHook(tgMsg(25, botChat, 'anna_teen', 'Хочу попробовать, свободна после уроков.'));
     assert.equal(readFixtureJson('tg-bot.json').drafts[String(botChat)].step, 'confirm');
     assert.equal(readFixtureJson('db.json').responses.length, 4, 'До подтверждения «да» отклик не сохраняется');
+    const mailsBeforeBotOrg = mailLog().length;
     await tgHook(tgMsg(26, botChat, 'anna_teen', 'да'));
     botState = readFixtureJson('tg-bot.json');
     assert.ok(!botState.drafts[String(botChat)], 'После отправки черновик удаляется');
@@ -520,6 +559,11 @@ async function run() {
     assert.equal(botOrg.message, 'Хочу попробовать, свободна после уроков.');
     assert.equal(botOrg.consent, true);
     assert.ok(botOrg.id && botOrg.createdAt);
+    const botOrgMails = mailLog();
+    assert.equal(botOrgMails.length, mailsBeforeBotOrg + 1, 'Отклик из PHP-бота дополнительно отправлен на email организации');
+    assert.equal(botOrgMails.at(-1).to, 'org-php@test.by');
+    assert.match(botOrgMails.at(-1).text, /@anna_teen/);
+    assert.match(botOrgMails.at(-1).subject, /Заявка организации с откликами/);
 
     /* Внешняя вакансия ГСЗ: отклик сохраняется для куратора/модератора со ссылкой на первоисточник. */
     const gszChat = 911, gszArg = 'v_' + FEED_ITEM.id;
@@ -528,15 +572,21 @@ async function run() {
     draft = readFixtureJson('tg-bot.json').drafts[String(gszChat)];
     assert.ok(draft && draft.step === 'name' && draft.vacancyId === FEED_ITEM.id && draft.kind === 'external', 'Deep-link v_<gsz-id> открывает черновик отклика на внешнюю вакансию');
     await tgHook(tgMsg(31, gszChat, 'boris_teen', 'Борис Подросток'));
-    await tgHook(tgMsg(32, gszChat, 'boris_teen', 'да'));
     draft = readFixtureJson('tg-bot.json').drafts[String(gszChat)];
-    assert.equal(draft && draft.telegram, 'boris_teen', 'На шаге username «да» подставляет username из Telegram');
+    assert.equal(draft && draft.step, 'message', 'Для внешней вакансии @username берётся из профиля автоматически');
+    assert.equal(draft && draft.telegram, 'boris_teen', 'username из профиля сохраняется в черновике');
     await tgHook(tgMsg(33, gszChat, 'boris_teen', 'Интересно попробовать, готов к обучению.'));
     assert.equal(readFixtureJson('db.json').responses.length, 5, 'Черновик ГСЗ не сохраняется до подтверждения');
+    const mailsBeforeGsz = mailLog().length;
     await tgHook(tgMsg(34, gszChat, 'boris_teen', 'да'));
     assert.ok(!readFixtureJson('tg-bot.json').drafts[String(gszChat)]);
     dbNow = readFixtureJson('db.json');
     assert.equal(dbNow.responses.length, 6);
+    const botGszMails = mailLog();
+    assert.equal(botGszMails.length, mailsBeforeGsz + 1, 'Письмо работодателю внешней вакансии отправлено на contactEmail из фида');
+    assert.equal(botGszMails.at(-1).to, 'gsz-emp@example.by');
+    assert.match(botGszMails.at(-1).subject, /внешняя вакансия/);
+    assert.match(botGszMails.at(-1).text, /@boris_teen/);
     const botGsz = dbNow.responses[0];
     assert.equal(botGsz.kind, 'external');
     assert.equal(botGsz.submissionId, '');
@@ -562,10 +612,22 @@ async function run() {
     assert.ok(!readFixtureJson('tg-bot.json').drafts['912'], 'Неизвестная вакансия не открывает черновик');
     await tgHook(tgMsg(43, 912, 'olga_teen', '/start v_sub-' + orgSub.id));
     await tgHook(tgMsg(44, 912, 'olga_teen', 'Ольга Тестовая'));
-    await tgHook(tgMsg(45, 912, 'olga_teen', 'olga_teen'));
     await tgHook(tgMsg(46, 912, 'olga_teen', 'Сообщение для отмены на подтверждении.'));
     await tgHook(tgMsg(47, 912, 'olga_teen', 'нет'));
     assert.ok(!readFixtureJson('tg-bot.json').drafts['912'], '«нет» на подтверждении удаляет черновик');
+    /* Профиль без @username: бот просит username вручную. */
+    await tgHook(tgMsg(48, 913, undefined, '/start ' + gszArg));
+    await tgHook(tgMsg(49, 913, undefined, 'Ручной Подросток'));
+    draft = readFixtureJson('tg-bot.json').drafts['913'];
+    assert.equal(draft && draft.step, 'telegram', 'Без @username в профиле бот просит username вручную');
+    await tgHook(tgMsg(50, 913, undefined, 'плохой'));
+    assert.equal(readFixtureJson('tg-bot.json').drafts['913'].step, 'telegram', 'Некорректный username не пропускается');
+    await tgHook(tgMsg(51, 913, undefined, '@manual_teen'));
+    draft = readFixtureJson('tg-bot.json').drafts['913'];
+    assert.equal(draft.step, 'message');
+    assert.equal(draft.telegram, 'manual_teen', 'Ручной username сохраняется без @');
+    await tgHook(tgMsg(52, 913, undefined, '/cancel'));
+    assert.ok(!readFixtureJson('tg-bot.json').drafts['913']);
     assert.equal(readFixtureJson('db.json').responses.length, 6, 'Отменённые черновики не попадают в db.responses');
 
     /* 7. Обязательная смена пароля и смена пароля (другие сессии закрываются) */

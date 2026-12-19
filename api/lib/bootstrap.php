@@ -79,6 +79,8 @@ foreach ([DATA_DIR, UPLOAD_DIR, SESSIONS_DIR] as $prostartDir) {
 }
 unset($prostartAiUrl, $prostartBase, $prostartDir);
 
+require_once __DIR__ . '/mail.php';
+
 /* ---------- ошибки ---------- */
 class HttpError extends Exception {
     public int $status;
@@ -123,6 +125,10 @@ function clean($v, int $max, array $opts = []): string {
     if ($required && $s === '') throw new HttpError(400, "$label: обязательное поле");
     if (mb_strlen($s, 'UTF-8') > $max) throw new HttpError(400, "$label: не длиннее $max символов");
     return $s;
+}
+
+function valid_email(string $s): bool {
+    return $s !== '' && strlen($s) <= 120 && preg_match('/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/', $s) === 1;
 }
 
 /* Нормализованная http(s)-ссылка. Возвращает '' для пустого значения. */

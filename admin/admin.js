@@ -178,6 +178,17 @@
       h('p', { class: 'desc' }, s.description),
       s.gszUrl ? h('p', {}, 'Ссылка ГСЗ: ', h('a', { href: s.gszUrl, target: '_blank', rel: 'noopener noreferrer' }, s.gszUrl)) : null,
       s.telegram ? h('p', {}, 'Telegram организации: ', h('a', { href: 'https://t.me/' + s.telegram, target: '_blank', rel: 'noopener noreferrer' }, '@' + s.telegram)) : h('p', { class: 'muted' }, 'Telegram организации не указан.'),
+      h('div', { class: 'field', style: 'margin-top:10px' },
+        h('label', { style: 'display:block;margin-bottom:6px' }, 'Email организации для откликов'),
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          h('input', { maxlength: '120', placeholder: 'hr@organization.by', type: 'email', value: s.email || '', id: 'email-' + s.id }),
+          h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: e => run(e.currentTarget, async () => {
+            const input = $('#email-' + s.id);
+            const d = await api('/submissions/' + s.id + '/contact', { method: 'POST', body: { email: (input && input.value || '').trim() } });
+            toast(d.email ? 'Email сохранён: ' + d.email : 'Email удалён — отклики пойдут только в Telegram или куратору');
+            await reload();
+          }) }, 'Сохранить email')),
+        h('p', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, s.email ? 'Письма об откликах приходят на этот адрес.' : 'Email не указан: письма не отправляются, отклик передаёт куратор (или чат бота).')),
       isVac && !gszOk ? h('p', { class: 'warn' }, 'Нет рабочей ссылки на gsz.gov.by — проверь вакансию вручную.') : null,
       botLink ? h('div', { class: 'bot-link' },
         h('p', {}, s.chatId ? `🤖 Бот подключён к чату ${s.chatId}${s.chatUsername ? ' (@' + s.chatUsername + ')' : ''}${s.chatLinkedAt ? ' · ' + fmtDate(s.chatLinkedAt) : ''} — отклики приходят в этот чат.` : '🤖 Бот пока не подключён. Отправь организации ссылку — после перехода и команды /start отклики пойдут в её чат.'),
