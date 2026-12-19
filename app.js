@@ -58,19 +58,10 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeHref = u => /^https?:\/\//i.test(u || '') ? u : '#';
   function formatDate(value){ const t = new Date(value); return Number.isFinite(t.getTime()) ? t.toLocaleDateString('ru-RU') : ''; }
-  // Запасной поиск на rework.by: ссылки ГСЗ иногда не открываются, поэтому рядом с первоисточником
-  // показываем поиск по названию вакансии на rework.by (сами взрослые вакансии rework.by в каталог не попадают).
-  function reworkSearchUrl(title){
-    const q = String(title || '').trim();
-    return q ? `https://rework.by/vakansii/?text=${encodeURIComponent(q)}` : 'https://rework.by/vakansii/';
-  }
-  function isGszJob(j){ return /gsz\.gov\.by/i.test(String(j.sourceUrl || '') + ' ' + String(j.sourceName || '')); }
   function sourceRef(j){
     const url = safeHref(j.sourceUrl || '');
     const name = esc(j.sourceName || 'Открытый источник');
-    const primary = url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
-    if (!isGszJob(j)) return primary;
-    return `${primary} <span class="source-alt">· <a href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer" title="Если ссылка на ГСЗ не открывается — поиск по названию вакансии на rework.by">поиск на rework.by ↗</a></span>`;
+    return url === '#' ? name : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
   }
   const icons = {
     helmet:'<path d="M3 15a9 9 0 0 1 18 0v2H3z"/><path d="M12 6v9M3 15h18M7 17v2m10-2v2"/>',
@@ -178,14 +169,13 @@
   function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
   function openJob(id){
     const j=allJobs.find(x=>x.id===id); if(!j)return;
-    const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j), gsz=isGszJob(j);
+    const external=safeHref(j.sourceUrl||''), status=effectiveStatus(j);
     const internal=j.acceptsResponses===true||j.internal===true;
     const reqs=(j.requirements||[]).filter(Boolean);
     const sourceNote=j.sourceName||j.sourceUrl?`<p class="modal-source">Источник: ${sourceRef(j)}${j.validUntil?` · актуально до ${esc(formatDate(j.validUntil))}`:''}${j.publishedAt?` · опубликовано ${esc(formatDate(j.publishedAt))}`:''}</p>`:'';
     const closedText=status==='filled'?'Набор по этой вакансии уже завершён.':'Объявление снято с публикации или срок его актуальности истёк.';
     const closedNote=status!=='open'?`<p class="modal-status-note">${closedText}${external!=='#'?` Проверить статус: ${sourceRef(j)}.`:''}</p>`:'';
     const gszNote=/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:'';
-    const reworkNote=gsz?`<p class="modal-note">Ссылка на ГСЗ не открывается? <a href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer">Поиск похожих вакансий на rework.by ↗</a></p>`:'';
     let tail='';
     if(status!=='open'){
       tail=`<div class="modal-actions">${external!=='#'?`<a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a>`:''}<span class="modal-note">${closedText}</span></div>`;
@@ -201,11 +191,11 @@
         <div class="modal-actions"><button class="button button-primary" type="submit">Отправить отклик <span>→</span></button><button class="button button-outline" id="saveJob" type="button">Сохранить в «Мои отклики»</button></div>
       </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>`;
     }else if(external!=='#'){
-      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a>${gsz?`<a class="button button-outline" href="${esc(reworkSearchUrl(j.title))}" target="_blank" rel="noopener noreferrer">Поиск на rework.by ↗</a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Отклик подаётся на сайте источника — мы не передаём твои данные третьим лицам.</span></div>`;
+      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a><button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">Откроется вакансия на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
     }else{
       tail=`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
     }
-    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p>${reqs.length?`<h3>Что важно для участия</h3><ul>${reqs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${gszNote}${reworkNote}${sourceNote}${closedNote}${tail}`, 'vacancy-modal');
+    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p>${reqs.length?`<h3>Что важно для участия</h3><ul>${reqs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${gszNote}${sourceNote}${closedNote}${tail}`, 'vacancy-modal');
     const save=()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast(j.sourceUrl?'Вакансия сохранена в «Мои отклики»':'Вакансия добавлена в «Мои отклики»');};
     $('#applyJob')?.addEventListener('click',save);
     $('#saveJob')?.addEventListener('click',save);

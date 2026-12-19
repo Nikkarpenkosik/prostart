@@ -51,10 +51,10 @@ assert.match(campaigns, /src="assets\/volunteers\/redcross-emergency-response\.w
 context.renderVolunteerCampaigns([]);
 assert.match(boxes['#volunteerCampaignList'].innerHTML, /empty-state/);
 
-/* Ссылка на первоисточник и запасной поиск на rework.by для вакансий ГСЗ. */
-const srcStart = source.indexOf('  function reworkSearchUrl(title){');
+/* Ссылка на первоисточник: только прямая ссылка, без подмен на rework.by. */
+const srcStart = source.indexOf('  function sourceRef(j){');
 const srcEnd = source.indexOf('  const icons = {', srcStart);
-assert.ok(srcStart >= 0 && srcEnd > srcStart, 'В app.js должны быть функции ссылок на источник');
+assert.ok(srcStart >= 0 && srcEnd > srcStart, 'В app.js должна быть функция ссылки на источник');
 const srcCtx = {
   esc: context.esc,
   safeHref: value => /^https?:\/\//i.test(value || '') ? value : '#'
@@ -62,14 +62,12 @@ const srcCtx = {
 vm.createContext(srcCtx);
 vm.runInContext(source.slice(srcStart, srcEnd), srcCtx);
 const gszRef = srcCtx.sourceRef({ title: 'Уборщик территорий', sourceName: 'gsz.gov.by', sourceUrl: 'https://gsz.gov.by/registration/vacancy/abc/' });
-assert.match(gszRef, /<a href="https:\/\/gsz\.gov\.by\/registration\/vacancy\/abc\/" target="_blank" rel="noopener noreferrer">gsz\.gov\.by ↗<\/a>/, 'Ссылка на реальный источник ГСЗ остаётся');
-assert.match(gszRef, /<a href="https:\/\/rework\.by\/vakansii\/\?text=%D0%A3%D0%B1%D0%BE%D1%80%D1%89%D0%B8%D0%BA%20%D1%82%D0%B5%D1%80%D1%80%D0%B8%D1%82%D0%BE%D1%80%D0%B8%D0%B9" target="_blank" rel="noopener noreferrer"/, 'Рядом с ГСЗ есть запасной поиск на rework.by по названию');
-const reworkRef = srcCtx.sourceRef({ title: 'Курьер', sourceName: 'rework.by', sourceUrl: 'https://rework.by/job/1/kurier' });
-assert.match(reworkRef, /href="https:\/\/rework\.by\/job\/1\/kurier"/, 'У вакансии rework.by — прямая ссылка на rework.by');
-assert.doesNotMatch(reworkRef, /vakansii\/\?text=/, 'Лишний поиск для rework.by не добавляется');
+assert.equal(gszRef, '<a href="https://gsz.gov.by/registration/vacancy/abc/" target="_blank" rel="noopener noreferrer">gsz.gov.by ↗</a>', 'В карточке только прямая ссылка на первоисточник ГСЗ');
 assert.equal(srcCtx.sourceRef({ title: 'Заявка организации', sourceName: 'Заявка организации' }), 'Заявка организации', 'У заявки организации без URL нет ссылки-обманки');
 assert.doesNotMatch(srcCtx.sourceRef({ title: 'x', sourceName: 'evil', sourceUrl: 'javascript:alert(1)' }), /javascript:/, 'Опасная ссылка не попадает в разметку');
-assert.equal(srcCtx.reworkSearchUrl(''), 'https://rework.by/vakansii/', 'Пустой запрос ведёт на общий поиск rework.by');
+assert.doesNotMatch(source, /reworkSearchUrl|rework\.by\/vakansii/, 'На сайте нет запасных ссылок на rework.by');
+assert.match(source, /Откликнуться на \$\{esc\(j\.sourceName\|\|'сайте источника'\)\}/, 'У внешней вакансии кнопка ведёт на сайт источника с подписью «Откликнуться на …»');
+assert.match(source, /«Сохранить» просто добавит карточку в «Мои отклики»/, 'Есть пояснение, что «Сохранить» не отправляет отклик');
 
 /* Формы и разметка нового потока откликов через Telegram. */
 const pageHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
