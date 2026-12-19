@@ -1,0 +1,85 @@
+name: Build iOS IPA
+
+# Сборка неподписанного IPA на macOS-раннере GitHub Actions.
+# Готовый .ipa подписывается Apple ID и ставится на iPhone через Sideloadly (Windows/macOS).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-ios-ipa.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build/ios/iphoneos/Runner.app"
+          test -d "$APP"
+          rm -rf build/ios/ipa
+          mkdir -p build/ios/ipa/Payload
+          cp -R "$APP" build/ios/ipa/Payload/Runner.app
+          cd build/ios/ipa
+          zip -qry Prostart-unsigned.ipa Payload
+          ls -lh Prostart-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prostart-ios-unsigned
+          path: mobile/build/ios/ipa/Prostart-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Publish IPA to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-unsigned
+          name: ПРОСТАРТ — iOS (unsigned IPA)
+          prerelease: true
+          make_latest: false
+          body: |
+            Неподписанный IPA для установки через Sideloadly (Windows/macOS) со своим Apple ID.
+
+            Как установить:
+            1. Скачай `Prostart-unsigned.ipa` ниже.
+            2. Установи Sideloadly и Apple Devices (или iTunes) на компьютер.
+            3. Подключи iPhone, перетащи IPA в Sideloadly, введи Apple ID и нажми Start.
+            4. На iPhone: Настройки → Основные → VPN и управление устройством → доверься профилю разработчика.
+            5. Если iOS 16+: включи режим разработчика (Настройки → Конфиденциальность и безопасность → Режим разработчика).
+
+            Бесплатный Apple ID: подпись действует 7 дней, затем приложение нужно переустановить/переподписать.
+          files: mobile/build/ios/ipa/Prostart-unsigned.ipa
