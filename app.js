@@ -240,7 +240,22 @@
     if(s==='expired'||s==='archived')return '<span class="application-status is-closed">Объявление неактуально</span>';
     return '<span class="application-status is-open">Актуально</span>';
   }
-  function renderApplications(){const a=getApplications(),list=$('#applicationsList');if(!list)return;list.innerHTML=a.map(x=>`<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p>${applicationStatus(x.id)}</div><button class="text-button" data-remove-app="${esc(x.id)}">Удалить</button></article>`).join('');$('#applicationsEmpty').hidden=!!a.length;$('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;}
+  // Кнопка отклика через бота в «Моих откликах»: только для актуальной вакансии каталога
+  // (заявка организации sub-… или внешняя вакансия ГСЗ из фида), которую бот сможет найти.
+  function applicationBotUrl(item){
+    const j=allJobs.find(x=>x.id===item.id);
+    if(!j||!isJobOpen(j)||!isTeenSuitable(j))return '';
+    return botStartUrl(j);
+  }
+  function renderApplications(){
+    const a=getApplications(),list=$('#applicationsList');if(!list)return;
+    list.innerHTML=a.map(x=>{
+      const botUrl=applicationBotUrl(x);
+      return `<article class="application-item"><div><b>${esc(x.title)}</b><p>${esc(x.employer)} · ${esc(x.city)} · ${esc(x.date)}</p>${applicationStatus(x.id)}</div><div class="application-actions">${botUrl?`<a class="button button-primary application-bot" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="text-button" data-remove-app="${esc(x.id)}" type="button">Удалить</button></div></article>`;
+    }).join('');
+    $('#applicationsEmpty').hidden=!!a.length;
+    $('#applicationsCount').textContent=`${a.length} ${plural(a.length,['отклик','отклика','откликов'])}`;
+  }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-remove-app]');if(!b)return;localStorage.setItem('prostartApplications',JSON.stringify(getApplications().filter(x=>x.id!==b.dataset.removeApp)));renderApplications();updateCount();});
   updateCount();
   function toast(message){const el=$('#toastRegion');if(!el)return;el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),2600);}
@@ -379,6 +394,7 @@
         newsItems=buildNewsItems(window.PROSTART_NEWS,campaigns,d.gallery);renderNewsFeed();
         const add=(d.vacancies||[]).filter(v=>isJobOpen(v)&&isTeenSuitable(v)&&!allJobs.some(x=>x.id===v.id));
         if(add.length){allJobs.push(...add);jobs.push(...add);fillFilters();renderJobs();}
+        renderApplications();
       })
       .catch(()=>{
         renderActivityGallery(seed.gallery);renderVolunteerSquads(seed.volunteers);renderVolunteerCampaigns(seed.volunteerCampaigns);renderDocuments(seed.documents);

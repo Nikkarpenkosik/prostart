@@ -82,6 +82,32 @@ srcCtx.tgBotUsername = 'плохое имя';
 assert.match(srcCtx.botStartUrl({ id: 'gsz-1' }), /^https:\/\/t\.me\/prostartbrsmbot\?start=v_gsz-1$/, 'Некорректное имя бота заменяется запасным');
 assert.match(source, /Удобнее в Telegram\? <a href="\$\{esc\(botUrl\)\}"/, 'У вакансии организации рядом с формой есть ссылка на бота');
 assert.match(source, /href="\$\{esc\(botUrl\)\}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗<\/span><\/a>/, 'В окне внешней вакансии есть кнопка «Откликнуться через бота»');
+
+/* «Мои отклики»: отклик через Telegram-бота для актуальных сохранённых вакансий. */
+const botFnStart = source.indexOf('  function applicationBotUrl(item){');
+const botFnEnd = source.indexOf('  function renderApplications(){', botFnStart);
+assert.ok(botFnStart >= 0 && botFnEnd > botFnStart, 'В app.js должна быть функция ссылки на бота для «Моих откликов»');
+const appCtx = {
+  allJobs: [
+    { id: 'gsz-1', status: 'open' },
+    { id: 'sub-abc', status: 'open' },
+    { id: 'gsz-old', status: 'filled' },
+    { id: 'gsz-exp', status: 'open', expired: true }
+  ],
+  isJobOpen: j => (!j.status || j.status === 'open') && !j.expired,
+  isTeenSuitable: () => true,
+  botStartUrl: j => 'https://t.me/prostartbrsmbot?start=v_' + j.id
+};
+vm.createContext(appCtx);
+vm.runInContext(source.slice(botFnStart, botFnEnd), appCtx);
+assert.equal(appCtx.applicationBotUrl({ id: 'gsz-1' }), 'https://t.me/prostartbrsmbot?start=v_gsz-1', 'Актуальная внешняя вакансия в «Моих откликах» ведёт в бота');
+assert.equal(appCtx.applicationBotUrl({ id: 'sub-abc' }), 'https://t.me/prostartbrsmbot?start=v_sub-abc', 'Актуальная заявка организации в «Моих откликах» ведёт в бота');
+assert.equal(appCtx.applicationBotUrl({ id: 'gsz-old' }), '', 'Закрытая вакансия не показывает кнопку бота');
+assert.equal(appCtx.applicationBotUrl({ id: 'gsz-exp' }), '', 'Просроченная вакансия не показывает кнопку бота');
+assert.equal(appCtx.applicationBotUrl({ id: 'det-1' }), '', 'Неизвестная вакансия (в т.ч. студотряд) не показывает кнопку бота');
+assert.match(source, /applicationBotUrl\(x\)/, 'Список «Мои отклики» использует ссылку на бота');
+assert.match(source, /class="button button-primary application-bot" href="\$\{esc\(botUrl\)\}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗<\/span><\/a>/, 'В «Моих откликах» есть кнопка «Откликнуться через бота»');
+assert.match(source, /allJobs\.push\(\.\.\.add\);jobs\.push\(\.\.\.add\);fillFilters\(\);renderJobs\(\);\}\s*renderApplications\(\);/, 'После загрузки вакансий с сервера список «Мои отклики» обновляется');
 assert.match(source, /отклик сохранится у нас, уйдёт работодателю.*и куратору/, 'В окне внешней вакансии поясняется роль куратора и доставка на email');
 assert.match(source, /d\.emailSent&&d\.telegramDelivered\?'на email и в Telegram'/, 'Сообщение об успехе учитывает доставку на email и в Telegram');
 

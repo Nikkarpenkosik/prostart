@@ -966,8 +966,11 @@ body { font-size: 17px; }
 .profile-empty { padding:30px 15px; text-align:center; background:var(--surface-soft); border-radius:12px; }
 .profile-empty h3 { margin:8px 0; }
 .profile-empty p { margin:0; color:var(--muted); font-size:13px; }
-.application-item { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px; margin-bottom:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.application-item { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding:16px; margin-bottom:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
 .application-item p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.application-actions { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:12px; flex:0 0 auto; }
+.application-bot { min-height:38px; padding:0 14px; gap:8px; font-size:12px; white-space:nowrap; }
+.application-bot span { font-size:15px; }
 .text-button { border:0; background:none; color:var(--red); cursor:pointer; font-weight:800; }
 .rights-topic { margin:9px 0; padding:16px 18px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
 .rights-topic summary { display:flex; align-items:center; gap:13px; cursor:pointer; list-style:none; }
@@ -976,7 +979,7 @@ body { font-size: 17px; }
 .rights-topic p { margin:12px 0 0 43px; color:var(--ink-soft); font-size:13px; }
 .toast-region { position:fixed; z-index:150; bottom:22px; left:50%; transform:translate(-50%,20px); opacity:0; pointer-events:none; padding:12px 18px; border-radius:10px; background:var(--ink); color:var(--surface); font-size:13px; transition:.2s ease; }
 .toast-region.visible { opacity:1; transform:translate(-50%,0); }
-@media(max-width:640px){.modal-facts,.det-vacancy-facts{grid-template-columns:1fr}.det-vacancy-footer{align-items:flex-start;flex-direction:column}.job-modal{padding:25px 20px}.profile-modal-head{gap:12px}.profile-modal-icon{width:46px;height:46px;flex-basis:46px}.application-item{align-items:flex-start}}
+@media(max-width:640px){.modal-facts,.det-vacancy-facts{grid-template-columns:1fr}.det-vacancy-footer{align-items:flex-start;flex-direction:column}.job-modal{padding:25px 20px}.profile-modal-head{gap:12px}.profile-modal-icon{width:46px;height:46px;flex-basis:46px}.application-item{align-items:flex-start}.application-actions{width:100%;justify-content:flex-start}}
 .catalog-note { margin:5px 0 0; color:var(--muted); font-size:11px; }
 
 
