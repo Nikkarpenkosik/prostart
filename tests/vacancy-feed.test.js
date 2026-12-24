@@ -83,6 +83,35 @@ assert.equal(ctx.matchesAge({ minAge: 16, maxAge: null }, 18), true, '«С 16 л
 assert.equal(ctx.matchesAge({ minAge: 16 }, 0), true, 'Пустой возраст — без ограничения');
 assert.match(appSource, /isTeenSuitable\(j\)&&matchesAge\(j,age\)/, 'Каталог применяет фильтр 14–18 и обе границы возраста');
 
+// 2c. Карта Беларуси: регион вакансии определяется по городу или адресу, Минск отделён от области.
+assert.equal(ctx.jobRegion({ city: 'Минск' }), 'minsk-city', 'Минск — отдельный город');
+assert.equal(ctx.jobRegion({ city: 'Минский район' }), 'minsk-region', 'Минский район относится к Минской области');
+assert.equal(ctx.jobRegion({ city: 'Барановичи' }), 'brest');
+assert.equal(ctx.jobRegion({ city: 'Лепельский район' }), 'vitebsk');
+assert.equal(ctx.jobRegion({ city: 'Молодечненский район' }), 'minsk-region');
+assert.equal(ctx.jobRegion({ city: 'Гомель' }), 'gomel');
+assert.equal(ctx.jobRegion({ city: 'Гродно' }), 'grodno');
+assert.equal(ctx.jobRegion({ city: 'Могилев' }), 'mogilev');
+assert.equal(ctx.jobRegion({ city: 'Неизвестный город', description: 'Адрес: обл. Витебская, г. Полоцк' }), 'vitebsk', 'Регион берётся из адреса, если город не распознан');
+assert.equal(ctx.jobRegion({ city: 'Беларусь', description: 'Адрес: г. Минск, ул. Пример' }), 'minsk-city', 'Минск определяется и по адресу');
+assert.equal(ctx.jobRegion({ city: 'Беларусь' }), '', 'Неизвестная локация не приписывается к региону');
+const mapDataPath = path.join(root, 'data', 'belarus-regions.js');
+assert.ok(fs.existsSync(mapDataPath), 'Данные карты Беларуси должны существовать');
+const mapSandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(mapDataPath, 'utf8'), mapSandbox);
+const regionMapData = mapSandbox.window.BELARUS_REGIONS;
+assert.equal(regionMapData.order.length, 7, 'На карте шесть областей и Минск');
+for (const key of regionMapData.order) {
+  const region = regionMapData.regions[key];
+  assert.ok(region && region.name && region.short, `У региона ${key} есть название`);
+  assert.ok((region.path && /^M/.test(region.path)) || region.point, `У региона ${key} есть контур или точка`);
+}
+assert.ok(html.includes('src="data/belarus-regions.js"'), 'index.html подключает данные карты Беларуси');
+assert.ok(html.includes('id="belarusRegionMap"'), 'На странице есть карта Беларуси');
+assert.ok(html.includes('id="regionList"'), 'На странице есть список регионов');
+assert.match(appSource, /jobRegion\(j\)===region/, 'Каталог фильтрует вакансии по выбранному региону');
+assert.match(appSource, /renderRegionMap\(list\)/, 'Карта обновляется вместе с подборкой вакансий');
+
 // Снимок фида не должен содержать вакансий вне диапазона 14–18 лет.
 const feedSandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(root, 'data', 'vacancies.js'), 'utf8'), feedSandbox);
@@ -90,6 +119,7 @@ const feedItems = (feedSandbox.window.VACANCY_FEED || {}).items || [];
 assert.ok(feedItems.length > 0, 'Снимок фида не пуст');
 for (const item of feedItems) {
   assert.equal(ctx.isTeenSuitable(item), true, `Вакансия ${item.id} (${item.title}) должна подходить подросткам 14–18 лет`);
+  assert.ok(ctx.jobRegion(item), `У вакансии ${item.id} (${item.city}) должен определяться регион для карты`);
 }
 
 // 3. Адаптер rabota.by (формат API hh.ru).

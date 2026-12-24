@@ -5,6 +5,7 @@ import '../logic.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/applications_button.dart';
+import '../widgets/belarus_region_map.dart';
 import '../widgets/common.dart';
 import '../widgets/vacancy_card.dart';
 import 'job_detail_screen.dart';
@@ -304,6 +305,13 @@ class _JobsScreenState extends State<JobsScreen> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 14),
+                  RegionPickerCard(
+                    selected: state.region,
+                    counts: state.regionCounts,
+                    visibleCount: vacancies.length,
+                    onSelected: state.setRegion,
+                  ),
                   const SizedBox(height: 14),
                   _SourcePanel(
                     onOpenBank: () => openHttp(context, 'https://gsz.gov.by/registration/vacancy-search/', errorMessage: 'Не удалось открыть сайт ГСЗ'),

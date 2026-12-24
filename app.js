@@ -39,6 +39,37 @@
     if (max !== null && age > max) return false;
     return true;
   }
+  // Регионы Беларуси для карты вакансий: «Минск» — отдельный город, «Минский район» — область.
+  // Если город не распознан, регион определяем по адресу в описании вакансии.
+  function normalizePlace(value) {
+    return String(value || '').toLowerCase().replace(/ё/g, 'е').replace(/[’'`]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  const REGION_CITY_STEMS = {
+    brest: ['баранович', 'белоозерск', 'берез', 'брест', 'ганцев', 'городищ', 'давид-город', 'дрогичин', 'жабинк', 'иванов', 'ивацев', 'каменец', 'кобрин', 'коссов', 'лунинец', 'ляхович', 'малорит', 'микашевич', 'пинск', 'пружан', 'столин', 'телехан'],
+    vitebsk: ['бешенкович', 'браслав', 'верхнедвинск', 'витебск', 'глубок', 'городок', 'докшиц', 'дубровн', 'лепел', 'лиозн', 'миор', 'новолукомл', 'новополоцк', 'оболь', 'орш', 'освея', 'полоцк', 'постав', 'россон', 'сенн', 'толочин', 'ушач', 'чашник', 'шумилин'],
+    gomel: ['брагин', 'буд-кошелев', 'василевич', 'ветк', 'гомел', 'добруш', 'ельск', 'жлобин', 'калинкович', 'корм', 'лельчиц', 'лоев', 'мозыр', 'наровл', 'октябрьск', 'петриков', 'речиц', 'рогачев', 'светлогорск', 'стрешин', 'хойник', 'чечерск'],
+    grodno: ['берестовиц', 'волковыс', 'воронов', 'гродн', 'дятлов', 'ивье', 'зельв', 'корелич', 'лид', 'мост', 'новогруд', 'островец', 'ошмян', 'порозов', 'свислоч', 'скидель', 'слоним', 'сморгон', 'щучин'],
+    'minsk-region': ['березин', 'борисов', 'боровлян', 'вилейк', 'воложин', 'дзержинск', 'жданович', 'жодин', 'заславл', 'клецк', 'копыл', 'крупк', 'логойск', 'любан', 'марьин', 'мачулищ', 'молодечн', 'мядел', 'несвиж', 'пухович', 'радошкович', 'ратомк', 'рудзенск', 'слуцк', 'смолевич', 'солигорск', 'старые дороги', 'столбц', 'узд', 'фанопол', 'червен'],
+    mogilev: ['белынич', 'бобруйск', 'быхов', 'глуск', 'горк', 'дрибин', 'кировск', 'кличев', 'климович', 'костюкович', 'краснополь', 'кричев', 'кругл', 'могилев', 'мстислав', 'осипович', 'славгород', 'хотимск', 'чаус', 'чериков', 'шклов']
+  };
+  function jobRegion(j) {
+    if (!j) return '';
+    const city = normalizePlace(j.city);
+    if (city === 'минск' || city === 'г. минск' || city === 'город минск' || city === 'minsk') return 'minsk-city';
+    for (const key of Object.keys(REGION_CITY_STEMS)) {
+      if (REGION_CITY_STEMS[key].some(stem => city.includes(stem))) return key;
+    }
+    if (city.includes('минск')) return 'minsk-region';
+    const address = normalizePlace([j.address, j.description, j.short].filter(Boolean).join(' '));
+    if (/(?:^|\s)г\.?\s*минск(?:\s|,|$)|город\s+минск/.test(address)) return 'minsk-city';
+    if (/обл\.?\s*брестск|брестская\s+область/.test(address)) return 'brest';
+    if (/обл\.?\s*витебск|витебская\s+область/.test(address)) return 'vitebsk';
+    if (/обл\.?\s*гомельск|гомельская\s+область/.test(address)) return 'gomel';
+    if (/обл\.?\s*гродненск|гродненская\s+область/.test(address)) return 'grodno';
+    if (/обл\.?\s*могилевск|могилевская\s+область/.test(address)) return 'mogilev';
+    if (/обл\.?\s*минск|минская\s+область/.test(address)) return 'minsk-region';
+    return '';
+  }
   // VACANCY_PURE_END
   const allJobs = [...catalogJobs, ...feedJobs];
   const jobs = allJobs.filter(j => isJobOpen(j) && isTeenSuitable(j));
@@ -130,21 +161,93 @@
 
   // Main catalogue: general vacancies only, no detachment listings.
   const city=$('#cityFilter'), category=$('#categoryFilter');
+  const regionConfig=window.BELARUS_REGIONS||{regions:{},order:[],drawOrder:[],viewBox:'0 0 640 560'};
+  let selectedRegion='';
+  function buildRegionMap(){
+    const map=$('#belarusRegionMap'), list=$('#regionList'), panel=$('#regionMapPanel');
+    if(!map||!list)return;
+    const regions=regionConfig.regions||{};
+    const order=(regionConfig.order||Object.keys(regions)).filter(key=>regions[key]);
+    if(!order.length){if(panel)panel.hidden=true;return;}
+    const drawOrder=(regionConfig.drawOrder||order).filter(key=>regions[key]);
+    map.setAttribute('viewBox',regionConfig.viewBox||'0 0 640 560');
+    map.innerHTML=drawOrder.map(key=>{
+      const region=regions[key];
+      if(key==='minsk-city'||region.point){
+        const point=region.point||region.label||{x:320,y:280};
+        const label=region.label||{x:point.x+14,y:point.y,anchor:'start'};
+        const anchor=label.anchor==='end'?'end':'start';
+        const hitX=anchor==='end'?point.x-76:point.x-4;
+        return `<g class="region-group region-city" data-region="${esc(key)}"><rect class="region-city-hit" height="42" rx="11" width="88" x="${hitX.toFixed(1)}" y="${(point.y-21).toFixed(1)}"/><circle class="region-shape region-city-shape" cx="${point.x}" cy="${point.y}" r="7.5"/><text class="region-label region-city-label" text-anchor="${anchor}" x="${label.x}" y="${label.y}"><tspan class="region-name" x="${label.x}">${esc(region.short)}</tspan><tspan class="region-count" x="${label.x}" dy="15">0</tspan></text></g>`;
+      }
+      const label=region.label||{x:320,y:280};
+      return `<g class="region-group" data-region="${esc(key)}"><path class="region-shape" d="${region.path}" fill-rule="evenodd"/><text class="region-label" text-anchor="middle" x="${label.x}" y="${label.y}"><tspan class="region-name" x="${label.x}">${esc(region.short)}</tspan><tspan class="region-count" x="${label.x}" dy="15">0</tspan></text></g>`;
+    }).join('');
+    list.innerHTML=order.map(key=>{
+      const label=key==='minsk-city'?'г. Минск':(regions[key].name||key);
+      return `<button aria-pressed="false" class="region-list-button" data-region-filter="${esc(key)}" type="button"><span>${esc(label)}</span><b class="region-count-chip">0</b></button>`;
+    }).join('');
+  }
   function fillFilters(){
-    [[city,'city'],[category,'category']].forEach(([sel,key])=>{
+    const regionJobs=selectedRegion?jobs.filter(j=>jobRegion(j)===selectedRegion):jobs;
+    [[city,'city',regionJobs],[category,'category',jobs]].forEach(([sel,key,source])=>{
       if(!sel)return;const cur=sel.value;
       sel.querySelectorAll('option:not(:first-child)').forEach(o=>o.remove());
-      [...new Set(jobs.map(x=>x[key]).filter(Boolean))].sort().forEach(v=>sel.insertAdjacentHTML('beforeend',`<option value="${esc(v)}">${esc(v)}</option>`));
+      [...new Set(source.map(x=>x[key]).filter(Boolean))].sort().forEach(v=>sel.insertAdjacentHTML('beforeend',`<option value="${esc(v)}">${esc(v)}</option>`));
       sel.value=cur;
     });
   }
-  fillFilters();
-  function filteredJobs(){
-    const q=($('#jobSearch')?.value||'').trim().toLowerCase(), c=city?.value||'', cat=category?.value||'', rawAge=Number($('#ageFilter')?.value||0);
+  function filteredJobs(options={}){
+    const q=($('#jobSearch')?.value||'').trim().toLowerCase(), c=options.ignoreCity?'':(city?.value||''), cat=category?.value||'', rawAge=Number($('#ageFilter')?.value||0);
     // Сервис — для подростков 14–18 лет: введённый возраст ограничиваем этим диапазоном.
     const age=rawAge?Math.min(18,Math.max(14,rawAge)):0;
-    return jobs.filter(j=>isTeenSuitable(j)&&matchesAge(j,age)&&(!c||j.city===c)&&(!cat||j.category===cat)&&(!q||[j.title,j.employer,j.short,j.description,j.city,j.category].join(' ').toLowerCase().includes(q)));
+    const region=options.ignoreRegion?'':selectedRegion;
+    return jobs.filter(j=>isTeenSuitable(j)&&matchesAge(j,age)&&(!c||j.city===c)&&(!cat||j.category===cat)&&(!region||jobRegion(j)===region)&&(!q||[j.title,j.employer,j.short,j.description,j.city,j.category].join(' ').toLowerCase().includes(q)));
   }
+  function regionLevel(count,max){
+    if(!count)return 0;
+    if(max<=1)return 4;
+    const share=count/max;
+    return share>=.7?4:share>=.4?3:share>=.2?2:1;
+  }
+  function renderRegionMap(list){
+    const panel=$('#regionMapPanel'), regions=regionConfig.regions||{};
+    if(!panel||panel.hidden)return;
+    const counts={}; Object.keys(regions).forEach(key=>counts[key]=0);
+    const scope=filteredJobs({ignoreRegion:true});
+    for(const j of scope){const key=jobRegion(j);if(key&&Object.prototype.hasOwnProperty.call(counts,key))counts[key]++;}
+    const max=Math.max(1,...Object.values(counts));
+    const allButton=$('#regionAllButton'), allCount=$('#regionAllCount');
+    if(allButton)allButton.setAttribute('aria-pressed',String(!selectedRegion));
+    if(allCount)allCount.textContent=String(scope.length);
+    $$('#regionList [data-region-filter]').forEach(btn=>{
+      const key=btn.dataset.regionFilter, count=counts[key]||0;
+      btn.setAttribute('aria-pressed',String(key===selectedRegion));
+      btn.classList.toggle('is-empty',count===0);
+      const chip=btn.querySelector('.region-count-chip'); if(chip)chip.textContent=String(count);
+    });
+    $$('#belarusRegionMap .region-group').forEach(group=>{
+      const key=group.dataset.region, count=counts[key]||0;
+      group.dataset.level=String(regionLevel(count,max));
+      group.classList.toggle('is-selected',key===selectedRegion);
+      const value=group.querySelector('.region-count'); if(value)value.textContent=String(count);
+    });
+    const status=$('#regionMapStatus');
+    if(status){
+      const total=list?list.length:0, forms=['предложение','предложения','предложений'];
+      const active=selectedRegion?regions[selectedRegion]:null;
+      status.textContent=active?`${active.name}: ${total} ${plural(total,forms)}.`:`Показаны вакансии всех регионов — ${total} ${plural(total,forms)}.`;
+    }
+  }
+  function selectRegion(region){
+    const next=String(region||'');
+    const target=next&&next===selectedRegion?'':next;
+    selectedRegion=(regionConfig.regions||{})[target]?target:'';
+    fillFilters();
+    renderJobs();
+  }
+  buildRegionMap();
+  fillFilters();
   function renderJobs(){
     const list=filteredJobs(), grid=$('#jobsGrid'); if(!grid)return;
     grid.innerHTML=list.map(j=>`<article class="job-card"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p>${j.sourceName||j.sourceUrl?`<p class="job-source">Источник: ${sourceRef(j)}</p>`:''}<div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
@@ -158,10 +261,17 @@
       if(text)text.textContent=none?'Сюда попадают только реальные предложения: из открытых источников и от организаций после проверки модератором. Официальный банк вакансий — по ссылке выше.':'Попробуй изменить фильтры — возможно, рядом есть другое направление.';
       if(reset)reset.hidden=none;
     }
+    renderRegionMap(list);
   }
   function plural(n,forms){const x=n%100,y=n%10;return forms[x>10&&x<20?2:y>1&&y<5?1:y===1?0:2];}
   ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),renderJobs));
-  $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter','#jobSearch'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';renderJobs();});
+  $('#regionMapPanel')?.addEventListener('click',e=>{
+    const button=e.target.closest?.('[data-region-filter]');
+    if(button){selectRegion(button.dataset.regionFilter);return;}
+    const group=e.target.closest?.('.region-group');
+    if(group)selectRegion(group.dataset.region);
+  });
+  $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter','#jobSearch'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';selectedRegion='';fillFilters();renderJobs();});
   $('#emptyReset')?.addEventListener('click',()=>$('#resetFilters')?.click());
   renderJobs();
 

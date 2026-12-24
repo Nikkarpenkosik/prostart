@@ -96,7 +96,7 @@ function public_vacancy(array $s): array {
         'internal' => true,
         'acceptsResponses' => true,
         'sourceName' => 'Заявка организации',
-        'email' => (string)($s['email'] ?? ''),
+        /* email организации — служебный контакт для доставки откликов; в публичный API его не отдаём. */
     ];
 }
 

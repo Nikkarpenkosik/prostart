@@ -40,8 +40,90 @@ bool matchesAge(Vacancy vacancy, int age) {
   return true;
 }
 
+/// Ключи регионов карты Беларуси в порядке списка на сайте.
+const List<String> kBelarusRegionKeys = <String>[
+  'brest',
+  'vitebsk',
+  'gomel',
+  'grodno',
+  'minsk-region',
+  'minsk-city',
+  'mogilev',
+];
+
+String normalizePlace(String value) => value
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replaceAll(RegExp(r"[’'`]"), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+const Map<String, List<String>> _regionCityStems = <String, List<String>>{
+  'brest': <String>[
+    'баранович', 'белоозерск', 'берез', 'брест', 'ганцев', 'городищ', 'давид-город', 'дрогичин',
+    'жабинк', 'иванов', 'ивацев', 'каменец', 'кобрин', 'коссов', 'лунинец', 'ляхович', 'малорит',
+    'микашевич', 'пинск', 'пружан', 'столин', 'телехан',
+  ],
+  'vitebsk': <String>[
+    'бешенкович', 'браслав', 'верхнедвинск', 'витебск', 'глубок', 'городок', 'докшиц', 'дубровн',
+    'лепел', 'лиозн', 'миор', 'новолукомл', 'новополоцк', 'оболь', 'орш', 'освея', 'полоцк', 'постав',
+    'россон', 'сенн', 'толочин', 'ушач', 'чашник', 'шумилин',
+  ],
+  'gomel': <String>[
+    'брагин', 'буд-кошелев', 'василевич', 'ветк', 'гомел', 'добруш', 'ельск', 'жлобин', 'калинкович',
+    'корм', 'лельчиц', 'лоев', 'мозыр', 'наровл', 'октябрьск', 'петриков', 'речиц', 'рогачев',
+    'светлогорск', 'стрешин', 'хойник', 'чечерск',
+  ],
+  'grodno': <String>[
+    'берестовиц', 'волковыс', 'воронов', 'гродн', 'дятлов', 'ивье', 'зельв', 'корелич', 'лид', 'мост',
+    'новогруд', 'островец', 'ошмян', 'порозов', 'свислоч', 'скидель', 'слоним', 'сморгон', 'щучин',
+  ],
+  'minsk-region': <String>[
+    'березин', 'борисов', 'боровлян', 'вилейк', 'воложин', 'дзержинск', 'жданович', 'жодин', 'заславл',
+    'клецк', 'копыл', 'крупк', 'логойск', 'любан', 'марьин', 'мачулищ', 'молодечн', 'мядел', 'несвиж',
+    'пухович', 'радошкович', 'ратомк', 'рудзенск', 'слуцк', 'смолевич', 'солигорск', 'старые дороги',
+    'столбц', 'узд', 'фанопол', 'червен',
+  ],
+  'mogilev': <String>[
+    'белынич', 'бобруйск', 'быхов', 'глуск', 'горк', 'дрибин', 'кировск', 'кличев', 'климович',
+    'костюкович', 'краснополь', 'кричев', 'кругл', 'могилев', 'мстислав', 'осипович', 'славгород',
+    'хотимск', 'чаус', 'чериков', 'шклов',
+  ],
+};
+
+/// Регион по городу или адресу в описании: «Минск» — отдельный город,
+/// «Минский район» — Минская область. Неизвестная локация возвращает пустую строку.
+String regionForPlace({String city = '', String description = '', String short = ''}) {
+  final normalizedCity = normalizePlace(city);
+  if (normalizedCity == 'минск' ||
+      normalizedCity == 'г. минск' ||
+      normalizedCity == 'город минск' ||
+      normalizedCity == 'minsk') {
+    return 'minsk-city';
+  }
+  for (final entry in _regionCityStems.entries) {
+    if (entry.value.any((stem) => normalizedCity.contains(stem))) return entry.key;
+  }
+  if (normalizedCity.contains('минск')) return 'minsk-region';
+  final address = normalizePlace(<String>[description, short].where((part) => part.isNotEmpty).join(' '));
+  if (RegExp(r'(?:^|\s)г\.?\s*минск(?:\s|,|$)|город\s+минск').hasMatch(address)) return 'minsk-city';
+  if (RegExp(r'обл\.?\s*брестск|брестская\s+область').hasMatch(address)) return 'brest';
+  if (RegExp(r'обл\.?\s*витебск|витебская\s+область').hasMatch(address)) return 'vitebsk';
+  if (RegExp(r'обл\.?\s*гомельск|гомельская\s+область').hasMatch(address)) return 'gomel';
+  if (RegExp(r'обл\.?\s*гродненск|гродненская\s+область').hasMatch(address)) return 'grodno';
+  if (RegExp(r'обл\.?\s*могилевск|могилевская\s+область').hasMatch(address)) return 'mogilev';
+  if (RegExp(r'обл\.?\s*минск|минская\s+область').hasMatch(address)) return 'minsk-region';
+  return '';
+}
+
+String regionForVacancy(Vacancy vacancy) => regionForPlace(
+      city: vacancy.city,
+      description: vacancy.description,
+      short: vacancy.short,
+    );
+
 /// Фильтр каталога — повторяет поведение сайта, но показывает только вакансии для 14–18 лет:
-/// город, направление, поиск по тексту и возраст (подходит, если minAge <= age <= maxAge;
+/// город, направление, регион, поиск по тексту и возраст (подходит, если minAge <= age <= maxAge;
 /// без выбранного возраста — все предложения, подходящие подросткам).
 List<Vacancy> filterVacancies(
   List<Vacancy> all, {
@@ -49,6 +131,7 @@ List<Vacancy> filterVacancies(
   int? age,
   String city = '',
   String category = '',
+  String region = '',
   DateTime? now,
 }) {
   final q = query.trim().toLowerCase();
@@ -57,6 +140,7 @@ List<Vacancy> filterVacancies(
     if (!isTeenSuitable(vacancy)) return false;
     if (city.isNotEmpty && vacancy.city != city) return false;
     if (category.isNotEmpty && vacancy.category != category) return false;
+    if (region.isNotEmpty && regionForVacancy(vacancy) != region) return false;
     if (age != null && !matchesAge(vacancy, age)) return false;
     if (q.isNotEmpty) {
       final haystack = [

@@ -215,7 +215,9 @@ async function run() {
     const stateItem = stateWithResp.body.submissions.find(x => x.id === item.id);
     assert.equal(stateItem.email, 'org@test-org.by', 'Email организации сохраняется в заявке');
     const pubWithEmail = await request('GET', '/api/public');
-    assert.equal(pubWithEmail.body.vacancies.find(v => v.id === 'sub-' + item.id).email, 'org@test-org.by', 'Email организации виден в публичной вакансии');
+    const publicOrg = pubWithEmail.body.vacancies.find(v => v.id === 'sub-' + item.id);
+    assert.ok(publicOrg, 'Опубликованная заявка организации есть в публичной выдаче');
+    assert.equal(publicOrg.email, undefined, 'Email организации не отдаётся в публичной вакансии');
     const notesBeforeEmail = events().filter(x => x.type === 'notifyModerator').length;
     const respEmail = await request('POST', '/api/responses', { ...respBody, name: 'Тест Подросток Email' });
     assert.equal(respEmail.status, 201);

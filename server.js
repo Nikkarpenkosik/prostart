@@ -360,7 +360,8 @@ function publicVacancy(s) {
     id: 'sub-' + s.id, title: s.title, employer: s.employer, city: s.city, category: s.sphere || s.catalogCategory, catalogCategory: s.catalogCategory,
     pay: s.pay, schedule: s.schedule || 'График уточняется', short: s.description.length > 140 ? s.description.slice(0, 137) + '…' : s.description,
     description: s.description, tag: isVac ? 'Вакансия' : 'Программа', gszUrl: s.gszUrl || '', requirements: [], ageLabel: 'Возрастные условия уточняются у организатора', detachment: false,
-    internal: true, acceptsResponses: true, sourceName: 'Заявка организации', email: s.email || ''
+    internal: true, acceptsResponses: true, sourceName: 'Заявка организации'
+    // email организации — служебный контакт для откликов; в публичный API не отдаём
   };
 }
 const publicPayload = () => ({ gallery: db.gallery, documents: db.documents, volunteers: db.volunteers, volunteerCampaigns: db.volunteerCampaigns || [], vacancies: db.submissions.filter(s => s.status === 'approved').map(publicVacancy), botUsername: TG_BOT_USERNAME });

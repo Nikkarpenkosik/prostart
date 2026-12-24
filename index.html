@@ -30,7 +30,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Onest:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="styles.css?v=20261221a" rel="stylesheet"/>
+<link href="styles.css?v=20261224b" rel="stylesheet"/>
 <link href="winter.css" rel="stylesheet"/>
 <script defer="" src="data/jobs.js"></script>
 <script defer="" src="data/vacancies.js"></script>
@@ -40,7 +40,8 @@
 <script defer="" src="demo-backend.js"></script>
 <script defer="" src="data/news.js"></script>
 <script defer="" src="data/hero-slides.js"></script>
-<script defer="" src="app.js?v=20261221a"></script>
+<script defer="" src="data/belarus-regions.js"></script>
+<script defer="" src="app.js?v=20261224a"></script>
 <script defer="" src="winter.js"></script>
 <script defer="" src="motion.js"></script>
 </head>
@@ -138,6 +139,18 @@
 <button class="filter-submit" id="applyFilters" type="button">Показать <span aria-hidden="true">→</span></button>
 </div>
 <div class="filter-bottom"><button class="reset-filters" id="resetFilters" type="button">Сбросить фильтры <span aria-hidden="true">↺</span></button></div>
+<section aria-labelledby="regionMapTitle" class="region-map-panel" id="regionMapPanel">
+<div class="region-map-head"><div><div class="eyebrow"><span class="eyebrow-line"></span> БЕЛАРУСЬ НА КАРТЕ</div><h3 id="regionMapTitle">Выбери регион</h3></div><p>Нажми на область или Минск — покажем вакансии этого региона.</p></div>
+<div class="region-map-layout">
+<div aria-hidden="true" class="region-map-canvas"><svg focusable="false" id="belarusRegionMap" role="presentation" viewBox="0 0 640 560"></svg></div>
+<div class="region-map-side">
+<button aria-pressed="true" class="region-all-button" data-region-filter="" id="regionAllButton" type="button">Вся Беларусь <span id="regionAllCount">0</span></button>
+<div aria-label="Области Беларуси" class="region-list" id="regionList" role="group"></div>
+<p aria-live="polite" class="region-map-status" id="regionMapStatus">Показаны вакансии всех регионов.</p>
+</div>
+</div>
+<div class="region-map-foot"><span aria-hidden="true" class="region-map-legend"><i></i><i></i><i></i><i></i> цвет области — число вакансий</span><a href="https://www.geoboundaries.org/" rel="noopener noreferrer" target="_blank">Контуры: geoBoundaries (CC BY 3.0) ↗</a></div>
+</section>
 <section aria-labelledby="stateSourceTitle" class="state-source-panel">
 <div class="state-source-emblem"><span aria-hidden="true" class="source-stripe"></span><img alt="Флаг Республики Беларусь" src="assets/belarus-flag.webp"/></div>
 <div class="state-source-copy">

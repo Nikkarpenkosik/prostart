@@ -82,6 +82,36 @@ void main() {
     });
   });
 
+  group('регионы Беларуси', () {
+    test('regionForPlace определяет область, Минск и Минскую область по городу или адресу', () {
+      expect(regionForPlace(city: 'Минск'), 'minsk-city');
+      expect(regionForPlace(city: 'Минский район'), 'minsk-region');
+      expect(regionForPlace(city: 'Барановичи'), 'brest');
+      expect(regionForPlace(city: 'Лепельский район'), 'vitebsk');
+      expect(regionForPlace(city: 'Молодечненский район'), 'minsk-region');
+      expect(regionForPlace(city: 'Гомель'), 'gomel');
+      expect(regionForPlace(city: 'Гродно'), 'grodno');
+      expect(regionForPlace(city: 'Могилев'), 'mogilev');
+      expect(regionForPlace(city: 'Неизвестный город', description: 'Адрес: обл. Витебская, г. Полоцк'), 'vitebsk');
+      expect(regionForPlace(city: 'Беларусь', description: 'Адрес: г. Минск, ул. Пример'), 'minsk-city');
+      expect(regionForPlace(city: 'Беларусь'), '');
+    });
+
+    test('filterVacancies фильтрует по региону', () {
+      final list = <Vacancy>[
+        makeVacancy(id: 'minsk', city: 'Минск'),
+        makeVacancy(id: 'minsk-region', city: 'Жодино'),
+        makeVacancy(id: 'brest', city: 'Барановичи'),
+        makeVacancy(id: 'gomel', city: 'Гомель'),
+      ];
+      List<String> ids(List<Vacancy> items) => items.map((v) => v.id).toList();
+      expect(ids(filterVacancies(list, region: 'minsk-city', now: now)), <String>['minsk']);
+      expect(ids(filterVacancies(list, region: 'minsk-region', now: now)), <String>['minsk-region']);
+      expect(ids(filterVacancies(list, region: 'brest', now: now)), <String>['brest']);
+      expect(ids(filterVacancies(list, region: 'gomel', now: now)), <String>['gomel']);
+    });
+  });
+
   group('mergeVacancies', () {
     test('объединяет ленту и одобренные вакансии без дублей, лента в приоритете', () {
       final feed = <Vacancy>[makeVacancy(id: '1', title: 'Из ленты'), makeVacancy(id: '2')];
@@ -352,6 +382,7 @@ void main() {
         expect(vacancy.city, isNotEmpty);
         expect(vacancy.category, isNotEmpty);
         expect(vacancy.ageLabel, isNotEmpty);
+        expect(regionForVacancy(vacancy), isNotEmpty, reason: 'У вакансии ${vacancy.id} (${vacancy.city}) должен определяться регион');
         expect(isValidGszUrl(vacancy.gszUrl), isTrue, reason: 'Вакансия ${vacancy.id} должна ссылаться на gsz.gov.by');
         expect(effectiveStatus(vacancy, now: DateTime.utc(2025, 1, 1)), 'open');
       }

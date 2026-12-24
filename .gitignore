@@ -6,6 +6,8 @@
 # Локальные учётные записи и состояние Telegram-бота
 server-data/users.json
 server-data/tg-bot.json
+# База с заявками и откликами — рабочее состояние конкретного сервера, не шаблон репозитория
+server-data/db.json
 server-data/*.tmp
 server-data/*.tmp.*
 server-data/*.lock

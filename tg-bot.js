@@ -62,10 +62,16 @@ async function send(chatId, text) {
   } catch (e) { console.warn('[tg] sendMessage ошибка:', e.message); }
 }
 const notifyModerator = text => state.moderatorChatId ? send(state.moderatorChatId, text) : Promise.resolve();
+function chatGone(r) {
+  if (!r || typeof r !== 'object') return false;
+  if (r.error_code === 403 || r.error_code === 404) return true;
+  const desc = String(r.description || '').toLowerCase();
+  return r.error_code === 400 && ['chat not found', 'user is deactivated', 'peer_id_invalid', 'bot was blocked by the user'].some(s => desc.includes(s));
+}
 async function broadcast(text) {
   for (const sub of [...state.subscribers]) {
     const r = await send(sub.chatId, text);
-    if (r && r.error_code === 403) { state.subscribers = state.subscribers.filter(x => x.chatId !== sub.chatId); saveState(); } // пользователь заблокировал бота
+    if (chatGone(r)) { state.subscribers = state.subscribers.filter(x => x.chatId !== sub.chatId); saveState(); } // чат недоступен — больше не пишем
     await new Promise(r2 => setTimeout(r2, 120)); // бережём лимиты Telegram
   }
 }

@@ -490,7 +490,9 @@ async function run() {
     assert.equal(contactSet.body.email, 'org-php@test.by');
     orgState = await request('GET', '/api/admin/state', null, session);
     assert.equal(orgState.body.submissions.find(x => x.id === orgSub.id).email, 'org-php@test.by', 'Email организации сохраняется в заявке');
-    assert.equal((await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id).email, 'org-php@test.by', 'Email организации виден в /api/public');
+    const publicOrg = (await request('GET', '/api/public')).body.vacancies.find(v => v.id === 'sub-' + orgSub.id);
+    assert.ok(publicOrg, 'Опубликованная заявка организации есть в /api/public');
+    assert.equal(publicOrg.email, undefined, 'Email организации не утекает в публичный API');
 
     /* После подключения чата отклик уходит на email (в журнал) и в чат организации; без TG_TOKEN доставка в Telegram не подтверждается */
     fs.rmSync(path.join(dataDir, 'rate.json'), { force: true });

@@ -112,9 +112,19 @@ assert.ok(!pbxproj.includes('by.prostart.prostartMobile'), 'Старый bundle 
 assert.ok(exists('mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png'), 'Нет иконки iOS 1024x1024');
 
 // --- исходники и тесты ---
-for (const file of ['main.dart', 'app.dart', 'models.dart', 'logic.dart', 'theme.dart']) {
+for (const file of ['main.dart', 'app.dart', 'models.dart', 'logic.dart', 'theme.dart', 'region_geometry.dart']) {
   assert.ok(exists(`mobile/lib/${file}`), `Нет mobile/lib/${file}`);
 }
+const regionGeometry = read('mobile/lib/region_geometry.dart');
+assert.equal((regionGeometry.match(/key: '/g) || []).length, 7, 'В приложении 6 областей и Минск на карте');
+for (const key of ['brest', 'vitebsk', 'gomel', 'grodno', 'minsk-region', 'minsk-city', 'mogilev']) {
+  assert.ok(regionGeometry.includes(`key: '${key}'`), `В геометрии карты нет региона ${key}`);
+}
+const mapWidget = read('mobile/lib/widgets/belarus_region_map.dart');
+assert.ok(mapWidget.includes('CustomPainter'), 'Карта Беларуси рисуется нативно через CustomPainter');
+assert.ok(mapWidget.includes("Key('belarus-region-map')"), 'У карты есть ключ для тестов и касаний');
+assert.ok(read('mobile/lib/screens/jobs_screen.dart').includes('RegionPickerCard'), 'Карта подключена к экрану вакансий');
+assert.ok(read('mobile/lib/logic.dart').includes('regionForVacancy'), 'Регион вакансии определяется в логике приложения');
 for (const file of ['data/api_service.dart', 'data/app_state.dart', 'utils/links.dart', 'widgets/common.dart', 'widgets/ai_sheet.dart', 'widgets/vacancy_card.dart', 'screens/root_shell.dart', 'screens/home_screen.dart', 'screens/jobs_screen.dart', 'screens/job_detail_screen.dart', 'screens/detachments_screen.dart', 'screens/profile_screen.dart', 'screens/volunteer_screen.dart', 'screens/more_screen.dart', 'screens/my_applications_screen.dart', 'screens/rights_screen.dart', 'screens/activity_screen.dart', 'screens/documents_screen.dart', 'screens/news_screen.dart', 'screens/submit_screen.dart', 'screens/about_screen.dart']) {
   assert.ok(exists(`mobile/lib/${file}`), `Нет mobile/lib/${file}`);
 }

@@ -159,7 +159,7 @@ void main() {
   });
 
   testWidgets('Каталог: поиск, возраст и сброс фильтров', (WidgetTester tester) async {
-    _phoneSurface(tester, height: 1500);
+    _phoneSurface(tester, height: 2400);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
     await tester.pumpWidget(_harness(state, const JobsScreen()));
@@ -200,8 +200,50 @@ void main() {
     expect(find.text('Сбросить фильтры'), findsNothing);
   });
 
+  testWidgets('Каталог: карта Беларуси выбирает регион касанием', (WidgetTester tester) async {
+    _phoneSurface(tester, height: 1900);
+    final api = FakeProstartApi(offline: true);
+    final state = await _loadedState(tester, api);
+    await tester.pumpWidget(_harness(state, const JobsScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('region-map-card')), findsOneWidget);
+    expect(find.text('Выбери регион'), findsOneWidget);
+    expect(state.regionCounts.values.fold<int>(0, (sum, value) => sum + value), state.openVacancies.length);
+
+    final mapFinder = find.byKey(const Key('belarus-region-map'));
+    expect(mapFinder, findsOneWidget);
+    Future<void> tapMap(double x, double y) async {
+      final mapRect = tester.getRect(mapFinder);
+      await tester.tapAt(mapRect.topLeft + Offset(x / 640 * mapRect.width, y / 560 * mapRect.height));
+      await tester.pumpAndSettle();
+    }
+
+    // Касание по Минску на карте выбирает отдельный город.
+    await tapMap(296.4, 261.8);
+    expect(state.region, 'minsk-city');
+    final minskVacancies = filterVacancies(state.vacancies, region: 'minsk-city');
+    expect(minskVacancies, isNotEmpty);
+    expect(find.text('Минск: ${pluralVacancies(minskVacancies.length)}.'), findsOneWidget);
+
+    // Касание по Гомельской области переключает регион и обновляет список.
+    await tapMap(426.3, 435.3);
+    expect(state.region, 'gomel');
+    final gomelVacancies = filterVacancies(state.vacancies, region: 'gomel');
+    expect(gomelVacancies, isNotEmpty);
+    expect(find.text('Гомельская область: ${pluralVacancies(gomelVacancies.length)}.'), findsOneWidget);
+    expect(state.availableCities, contains('Гомель'));
+    expect(state.availableCities, isNot(contains('Минск')));
+
+    // Кнопка «Вся Беларусь» снимает региональный фильтр.
+    await tester.tap(find.byKey(const Key('region-chip-all')));
+    await tester.pumpAndSettle();
+    expect(state.region, isEmpty);
+    expect(state.filtersActive, isFalse);
+  });
+
   testWidgets('Каталог: пустой результат показывает подсказку', (WidgetTester tester) async {
-    _phoneSurface(tester, height: 1500);
+    _phoneSurface(tester, height: 2400);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
     await tester.pumpWidget(_harness(state, const JobsScreen()));

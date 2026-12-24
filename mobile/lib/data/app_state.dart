@@ -38,6 +38,7 @@ class AppState extends ChangeNotifier {
   int? _age;
   String _city = '';
   String _category = '';
+  String _region = '';
 
   static const String _themeKey = 'prostart.theme';
   static const String _applicationsKey = 'prostart.applications';
@@ -75,8 +76,10 @@ class AppState extends ChangeNotifier {
   int? get age => _age;
   String get city => _city;
   String get category => _category;
+  String get region => _region;
 
-  bool get filtersActive => _query.trim().isNotEmpty || _age != null || _city.isNotEmpty || _category.isNotEmpty;
+  bool get filtersActive =>
+      _query.trim().isNotEmpty || _age != null || _city.isNotEmpty || _category.isNotEmpty || _region.isNotEmpty;
 
   /// Открытые вакансии, подходящие подросткам 14–18 лет (без «18+» и «до 14»).
   List<Vacancy> get openVacancies => _vacancies
@@ -89,9 +92,32 @@ class AppState extends ChangeNotifier {
         age: _age,
         city: _city,
         category: _category,
+        region: _region,
       );
 
-  List<String> get availableCities => uniqueCities(openVacancies);
+  /// Количество вакансий по регионам для карты: учитывает поиск, возраст,
+  /// направление и город, но не выбранный регион — чтобы было видно все области.
+  Map<String, int> get regionCounts {
+    final counts = <String, int>{for (final key in kBelarusRegionKeys) key: 0};
+    final scoped = filterVacancies(
+      _vacancies,
+      query: _query,
+      age: _age,
+      city: _city,
+      category: _category,
+    );
+    for (final vacancy in scoped) {
+      final key = regionForVacancy(vacancy);
+      if (counts.containsKey(key)) counts[key] = counts[key]! + 1;
+    }
+    return counts;
+  }
+
+  List<Vacancy> get regionVacancies => _region.isEmpty
+      ? openVacancies
+      : openVacancies.where((vacancy) => regionForVacancy(vacancy) == _region).toList(growable: false);
+
+  List<String> get availableCities => uniqueCities(regionVacancies);
   List<String> get availableCategories => uniqueCategories(openVacancies);
 
   List<DetachmentVacancy> detachmentsForProfile(String profileId) =>
@@ -331,12 +357,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRegion(String value) {
+    final next = kBelarusRegionKeys.contains(value) ? value : '';
+    if (next == _region) return;
+    _region = next;
+    if (_city.isNotEmpty && !availableCities.contains(_city)) _city = '';
+    notifyListeners();
+  }
+
+  /// Повторное нажатие на выбранный регион возвращает «Всю Беларусь».
+  void toggleRegion(String value) => setRegion(value == _region ? '' : value);
+
   void resetFilters() {
     if (!filtersActive) return;
     _query = '';
     _age = null;
     _city = '';
     _category = '';
+    _region = '';
     notifyListeners();
   }
 
@@ -346,6 +384,7 @@ class AppState extends ChangeNotifier {
     _age = null;
     _city = '';
     _category = '';
+    _region = '';
     _tabIndex = 1;
     notifyListeners();
   }

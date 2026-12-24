@@ -77,6 +77,20 @@ function tg_notify_moderator(string $text): void {
     if (!empty($state['moderatorChatId'])) tg_send($state['moderatorChatId'], $text);
 }
 
+/* Подписчик больше не получает сообщения: заблокировал бота, удалил чат или аккаунт. */
+function tg_chat_gone($response): bool {
+    if (!is_array($response)) return false;
+    $code = (int)($response['error_code'] ?? 0);
+    if ($code === 403 || $code === 404) return true;
+    $description = strtolower((string)($response['description'] ?? ''));
+    if ($code === 400) {
+        foreach (['chat not found', 'user is deactivated', 'peer_id_invalid', 'bot was blocked by the user'] as $needle) {
+            if (str_contains($description, $needle)) return true;
+        }
+    }
+    return false;
+}
+
 function tg_broadcast(string $text): void {
     if (TG_TOKEN === '') return;
     $state = tg_load_state();
@@ -84,8 +98,8 @@ function tg_broadcast(string $text): void {
         $chatId = $sub['chatId'] ?? null;
         if (!$chatId) continue;
         $r = tg_send($chatId, $text);
-        if (is_array($r) && (int)($r['error_code'] ?? 0) === 403) {
-            /* пользователь заблокировал бота — убираем из подписчиков */
+        if (tg_chat_gone($r)) {
+            /* чат недоступен — убираем из подписчиков, чтобы не копить ошибки рассылки */
             with_lock('tg-bot', function () use ($chatId): void {
                 $st = tg_load_state();
                 $st['subscribers'] = array_values(array_filter($st['subscribers'], fn($x) => (string)($x['chatId'] ?? '') !== (string)$chatId));
