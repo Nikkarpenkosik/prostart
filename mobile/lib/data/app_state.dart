@@ -72,6 +72,9 @@ class AppState extends ChangeNotifier {
   List<Vacancy> get vacancies => _vacancies;
   List<DetachmentVacancy> get detachmentVacancies => _detachmentVacancies;
 
+  /// Имя Telegram-бота для откликов; откатывается на стандартного бота при пустом значении.
+  String get botUsername => normalizeBotUsername(_site.botUsername);
+
   String get query => _query;
   int? get age => _age;
   String get city => _city;

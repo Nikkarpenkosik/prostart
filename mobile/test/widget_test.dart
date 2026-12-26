@@ -1,5 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
-import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prostart_mobile/app.dart';
@@ -62,65 +64,88 @@ void _phoneSurface(WidgetTester tester, {double height = 932}) {
 }
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 140, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(
+    finder,
+    140,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('Приложение запускается офлайн: главная, вкладки и встроенные данные', (WidgetTester tester) async {
-    _phoneSurface(tester);
-    final api = FakeProstartApi(offline: true);
-    final state = await _loadedState(tester, api);
-    await tester.pumpWidget(ProstartApp(state: state));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Приложение запускается офлайн: главная, вкладки и встроенные данные',
+    (WidgetTester tester) async {
+      _phoneSurface(tester);
+      final api = FakeProstartApi(offline: true);
+      final state = await _loadedState(tester, api);
+      await tester.pumpWidget(ProstartApp(state: state));
+      await tester.pumpAndSettle();
 
-    // Встроенные данные подхватились, связь с сайтом недоступна — показываем предупреждение и контент.
-    expect(state.initializing, isFalse);
-    expect(state.vacancies.length, greaterThanOrEqualTo(30));
-    expect(state.profiles.length, 7);
-    expect(state.detachmentVacancies.length, greaterThanOrEqualTo(80));
-    expect(state.syncError, isNotNull);
-    expect(find.text('ПРОСТАРТ'), findsWidgets);
-    expect(find.text('ТВОЙ СТАРТ В РАБОТЕ'), findsOneWidget);
-    expect(find.text('НЕТ СВЯЗИ С САЙТОМ'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+      // Встроенные данные подхватились, связь с сайтом недоступна — показываем предупреждение и контент.
+      expect(state.initializing, isFalse);
+      expect(state.vacancies.length, greaterThanOrEqualTo(30));
+      expect(state.profiles.length, 7);
+      expect(state.detachmentVacancies.length, greaterThanOrEqualTo(80));
+      expect(state.syncError, isNotNull);
+      expect(find.text('ПРОСТАРТ'), findsWidgets);
+      expect(find.text('ТВОЙ СТАРТ В РАБОТЕ'), findsOneWidget);
+      expect(find.text('НЕТ СВЯЗИ С САЙТОМ'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
 
-    Finder nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+      Finder nav(String label) => find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(label),
+      );
 
-    await tester.tap(nav('Вакансии'));
-    await tester.pumpAndSettle();
-    expect(find.text('Реальные предложения для подростков 14–18 лет'), findsOneWidget);
+      await tester.tap(nav('Вакансии'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Реальные предложения для подростков 14–18 лет'),
+        findsOneWidget,
+      );
 
-    await tester.tap(nav('Отряды'));
-    await tester.pumpAndSettle();
-    expect(find.text('Выбирай направление'), findsOneWidget);
+      await tester.tap(nav('Отряды'));
+      await tester.pumpAndSettle();
+      expect(find.text('Выбирай направление'), findsOneWidget);
 
-    await tester.tap(nav('Волонтёры'));
-    await tester.pumpAndSettle();
-    expect(find.text('Чем занимаются волонтёры'), findsOneWidget);
+      await tester.tap(nav('Волонтёры'));
+      await tester.pumpAndSettle();
+      expect(find.text('Чем занимаются волонтёры'), findsOneWidget);
 
-    await tester.tap(nav('Ещё'));
-    await tester.pumpAndSettle();
-    expect(find.text('Преимущества студотряда'), findsOneWidget);
-    // Раздел «О приложении» находится в конце длинного списка — прокручиваем к нему.
-    await tester.scrollUntilVisible(
-      find.text('О приложении'),
-      280,
-      scrollable: find.descendant(of: find.byType(MoreScreen), matching: find.byType(Scrollable)).first,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('О приложении'), findsOneWidget);
+      await tester.tap(nav('Ещё'));
+      await tester.pumpAndSettle();
+      expect(find.text('Преимущества студотряда'), findsOneWidget);
+      // Раздел «О приложении» находится в конце длинного списка — прокручиваем к нему.
+      await tester.scrollUntilVisible(
+        find.text('О приложении'),
+        280,
+        scrollable: find
+            .descendant(
+              of: find.byType(MoreScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('О приложении'), findsOneWidget);
 
-    // Останавливаем таймеры карусели и анимаций перед завершением теста.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
+      // Останавливаем таймеры карусели и анимаций перед завершением теста.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
 
-  testWidgets('Карточка вакансии: сохранение отклика и вопрос к ИИ', (WidgetTester tester) async {
+  testWidgets('Карточка вакансии: сохранение отклика и вопрос к ИИ', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester);
     final api = FakeProstartApi(
       offline: true,
-      explainAnswer: const AiAnswer(text: 'Коротко: расстановка книг и помощь читателям.', source: 'manual'),
+      explainAnswer: const AiAnswer(
+        text: 'Коротко: расстановка книг и помощь читателям.',
+        source: 'manual',
+      ),
     );
     final state = await _loadedState(tester, api);
     final vacancy = state.openVacancies.first;
@@ -130,6 +155,8 @@ void main() {
     expect(find.text(vacancy.title), findsOneWidget);
     expect(find.text(vacancy.employer), findsOneWidget);
     expect(find.text('О предложении'), findsOneWidget);
+    expect(find.byKey(const Key('job-bot')), findsOneWidget);
+    expect(find.text('Откликнуться через бота'), findsOneWidget);
     expect(state.isSaved(vacancy.id), isFalse);
 
     // Сохраняем отклик.
@@ -154,11 +181,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.explainCalls, 1);
     expect(api.explainRequests.single['title'], vacancy.title);
-    expect(find.text('Коротко: расстановка книг и помощь читателям.'), findsOneWidget);
-    expect(find.textContaining('Пояснение проверено модератором'), findsOneWidget);
+    expect(
+      find.text('Коротко: расстановка книг и помощь читателям.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Пояснение проверено модератором'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Каталог: поиск, возраст и сброс фильтров', (WidgetTester tester) async {
+  testWidgets('Каталог: поиск, возраст и сброс фильтров', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 2400);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
@@ -180,8 +215,15 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '16 лет'));
     await tester.pumpAndSettle();
     expect(state.age, 16);
-    final byQueryAndAge = filterVacancies(state.vacancies, query: 'Могилев', age: 16);
-    expect(byQueryAndAge.every((v) => v.minAge == null || v.minAge! <= 16), isTrue);
+    final byQueryAndAge = filterVacancies(
+      state.vacancies,
+      query: 'Могилев',
+      age: 16,
+    );
+    expect(
+      byQueryAndAge.every((v) => v.minAge == null || v.minAge! <= 16),
+      isTrue,
+    );
     expect(find.text(pluralVacancies(byQueryAndAge.length)), findsOneWidget);
 
     // Повторное нажатие на тот же возраст снимает фильтр.
@@ -200,7 +242,9 @@ void main() {
     expect(find.text('Сбросить фильтры'), findsNothing);
   });
 
-  testWidgets('Каталог: карта Беларуси выбирает регион касанием', (WidgetTester tester) async {
+  testWidgets('Каталог: карта Беларуси выбирает регион касанием', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 1900);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
@@ -209,29 +253,46 @@ void main() {
 
     expect(find.byKey(const Key('region-map-card')), findsOneWidget);
     expect(find.text('Выбери регион'), findsOneWidget);
-    expect(state.regionCounts.values.fold<int>(0, (sum, value) => sum + value), state.openVacancies.length);
+    expect(
+      state.regionCounts.values.fold<int>(0, (sum, value) => sum + value),
+      state.openVacancies.length,
+    );
 
     final mapFinder = find.byKey(const Key('belarus-region-map'));
     expect(mapFinder, findsOneWidget);
     Future<void> tapMap(double x, double y) async {
       final mapRect = tester.getRect(mapFinder);
-      await tester.tapAt(mapRect.topLeft + Offset(x / 640 * mapRect.width, y / 560 * mapRect.height));
+      await tester.tapAt(
+        mapRect.topLeft +
+            Offset(x / 640 * mapRect.width, y / 560 * mapRect.height),
+      );
       await tester.pumpAndSettle();
     }
 
     // Касание по Минску на карте выбирает отдельный город.
     await tapMap(296.4, 261.8);
     expect(state.region, 'minsk-city');
-    final minskVacancies = filterVacancies(state.vacancies, region: 'minsk-city');
+    final minskVacancies = filterVacancies(
+      state.vacancies,
+      region: 'minsk-city',
+    );
     expect(minskVacancies, isNotEmpty);
-    expect(find.text('Минск: ${pluralVacancies(minskVacancies.length)}.'), findsOneWidget);
+    expect(
+      find.text('Минск: ${pluralVacancies(minskVacancies.length)}.'),
+      findsOneWidget,
+    );
 
     // Касание по Гомельской области переключает регион и обновляет список.
     await tapMap(426.3, 435.3);
     expect(state.region, 'gomel');
     final gomelVacancies = filterVacancies(state.vacancies, region: 'gomel');
     expect(gomelVacancies, isNotEmpty);
-    expect(find.text('Гомельская область: ${pluralVacancies(gomelVacancies.length)}.'), findsOneWidget);
+    expect(
+      find.text(
+        'Гомельская область: ${pluralVacancies(gomelVacancies.length)}.',
+      ),
+      findsOneWidget,
+    );
     expect(state.availableCities, contains('Гомель'));
     expect(state.availableCities, isNot(contains('Минск')));
 
@@ -242,7 +303,9 @@ void main() {
     expect(state.filtersActive, isFalse);
   });
 
-  testWidgets('Карта: тактильный отклик чипа и reduced motion', (WidgetTester tester) async {
+  testWidgets('Карта: тактильный отклик чипа и reduced motion', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 1900);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
@@ -255,7 +318,11 @@ void main() {
     final pressedScale = tester.widget<AnimatedScale>(
       find.descendant(of: allChip, matching: find.byType(AnimatedScale)),
     );
-    expect(pressedScale.scale, lessThan(1), reason: 'При касании чип слегка сжимается');
+    expect(
+      pressedScale.scale,
+      lessThan(1),
+      reason: 'При касании чип слегка сжимается',
+    );
     await press.up();
     await tester.pumpAndSettle();
     final releasedScale = tester.widget<AnimatedScale>(
@@ -278,35 +345,54 @@ void main() {
     await tester.pumpAndSettle();
     final mapFinder = find.byKey(const Key('belarus-region-map'));
     final mapRect = tester.getRect(mapFinder);
-    await tester.tapAt(mapRect.topLeft + Offset(426.3 / 640 * mapRect.width, 435.3 / 560 * mapRect.height));
+    await tester.tapAt(
+      mapRect.topLeft +
+          Offset(426.3 / 640 * mapRect.width, 435.3 / 560 * mapRect.height),
+    );
     await tester.pump();
     expect(state.region, 'gomel');
     final gomelVacancies = filterVacancies(state.vacancies, region: 'gomel');
-    expect(find.text('Гомельская область: ${pluralVacancies(gomelVacancies.length)}.'), findsOneWidget);
+    expect(
+      find.text(
+        'Гомельская область: ${pluralVacancies(gomelVacancies.length)}.',
+      ),
+      findsOneWidget,
+    );
     final statusSwitcher = tester.widget<AnimatedSwitcher>(
       find.descendant(
         of: find.byKey(const Key('region-map-card')),
         matching: find.byType(AnimatedSwitcher),
       ),
     );
-    expect(statusSwitcher.duration, Duration.zero, reason: 'При reduced motion подпись меняется без анимации');
+    expect(
+      statusSwitcher.duration,
+      Duration.zero,
+      reason: 'При reduced motion подпись меняется без анимации',
+    );
   });
 
-  testWidgets('Каталог: пустой результат показывает подсказку', (WidgetTester tester) async {
+  testWidgets('Каталог: пустой результат показывает подсказку', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 2400);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
     await tester.pumpWidget(_harness(state, const JobsScreen()));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('jobs-search')), 'несуществующая вакансия 12345');
+    await tester.enterText(
+      find.byKey(const Key('jobs-search')),
+      'несуществующая вакансия 12345',
+    );
     await tester.pumpAndSettle();
     expect(state.filteredVacancies, isEmpty);
     expect(find.text('Пока ничего не нашлось'), findsOneWidget);
     expect(find.text('Сбросить фильтры'), findsWidgets);
   });
 
-  testWidgets('Форма организации: валидация и успешная отправка заявки', (WidgetTester tester) async {
+  testWidgets('Форма организации: валидация и успешная отправка заявки', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 932);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
@@ -342,7 +428,10 @@ void main() {
 
     await fill('submit-pay', 'от 10 руб./час');
     await fill('submit-gsz', 'https://gsz.gov.by/registration/vacancy/123');
-    await fill('submit-description', 'Расстановка книг, помощь читателям, 4 часа в день.');
+    await fill(
+      'submit-description',
+      'Расстановка книг, помощь читателям, 4 часа в день.',
+    );
 
     await _scrollTo(tester, find.byKey(const Key('submit-button')));
     await tester.tap(find.byKey(const Key('submit-button')));
@@ -357,7 +446,10 @@ void main() {
     expect(sent['offerType'], 'vacancy');
     expect(sent['pay'], 'от 10 руб./час');
     expect(sent['gszUrl'], 'https://gsz.gov.by/registration/vacancy/123');
-    expect(sent['description'], 'Расстановка книг, помощь читателям, 4 часа в день.');
+    expect(
+      sent['description'],
+      'Расстановка книг, помощь читателям, 4 часа в день.',
+    );
     expect(sent['website'], '');
 
     expect(find.text('Заявка отправлена'), findsOneWidget);
@@ -366,10 +458,14 @@ void main() {
     expect(find.text('Заявка отправлена'), findsNothing);
   });
 
-  testWidgets('Ошибка сервера при отправке формы показывается пользователю', (WidgetTester tester) async {
+  testWidgets('Ошибка сервера при отправке формы показывается пользователю', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 932);
     final api = FakeProstartApi()
-      ..submitError = const ApiException('Слишком много заявок. Попробуй позже.');
+      ..submitError = const ApiException(
+        'Слишком много заявок. Попробуй позже.',
+      );
     final state = await _loadedState(tester, api);
     await tester.pumpWidget(_harness(state, const SubmitScreen()));
     await tester.pumpAndSettle();
@@ -394,7 +490,9 @@ void main() {
 
     // Тип «Программа / стажировка» не требует ссылку ГСЗ.
     final offerType = find.byWidgetPredicate(
-      (widget) => widget is DropdownButtonFormField<String> && widget.initialValue == 'vacancy',
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.initialValue == 'vacancy',
     );
     await _scrollTo(tester, offerType);
     await tester.tap(offerType);
@@ -417,17 +515,21 @@ void main() {
     expect(find.text('Слишком много заявок. Попробуй позже.'), findsOneWidget);
   });
 
-  testWidgets('«Мои отклики»: статус актуальности и удаление', (WidgetTester tester) async {
+  testWidgets('«Мои отклики»: статус актуальности и удаление', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester, height: 1100);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);
     final vacancy = state.openVacancies.first;
-    await tester.runAsync(() => state.saveApplication(
-          id: vacancy.id,
-          title: vacancy.title,
-          employer: vacancy.employer,
-          city: vacancy.city,
-        ));
+    await tester.runAsync(
+      () => state.saveApplication(
+        id: vacancy.id,
+        title: vacancy.title,
+        employer: vacancy.employer,
+        city: vacancy.city,
+      ),
+    );
 
     await tester.pumpWidget(_harness(state, const MyApplicationsScreen()));
     await tester.pumpAndSettle();
@@ -442,7 +544,9 @@ void main() {
     expect(find.text('Пока нет откликов'), findsOneWidget);
   });
 
-  testWidgets('Переключение темы меняет яркость оформления', (WidgetTester tester) async {
+  testWidgets('Переключение темы меняет яркость оформления', (
+    WidgetTester tester,
+  ) async {
     _phoneSurface(tester);
     final api = FakeProstartApi(offline: true);
     final state = await _loadedState(tester, api);

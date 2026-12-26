@@ -6,6 +6,22 @@ import 'dart:convert';
 
 import 'models.dart';
 
+/// Имя Telegram-бота по умолчанию для откликов `?start=v_<id>`.
+const String kDefaultBotUsername = 'prostartbrsmbot';
+
+/// Проверяет имя бота и возвращает безопасное значение (или бота по умолчанию).
+String normalizeBotUsername(String value) {
+  final trimmed = value.trim();
+  return RegExp(r'^[A-Za-z0-9_]{4,32}$').hasMatch(trimmed) ? trimmed : kDefaultBotUsername;
+}
+
+/// Deep-link для отклика через Telegram-бота: `https://t.me/<bot>?start=v_<id>`.
+String? vacancyBotStartUrl(String vacancyId, {String botUsername = kDefaultBotUsername}) {
+  final id = vacancyId.trim();
+  if (!RegExp(r'^[A-Za-z0-9_-]{1,46}$').hasMatch(id)) return null;
+  return 'https://t.me/${normalizeBotUsername(botUsername)}?start=v_$id';
+}
+
 /// Объединяет ленту вакансий с вакансиями, одобренными модератором на сайте.
 List<Vacancy> mergeVacancies(List<Vacancy> feed, List<Vacancy> approved) {
   final result = <Vacancy>[];

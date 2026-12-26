@@ -350,7 +350,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
   void _centerActiveDot(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_dotsController.hasClients) return;
-      const step = 25.0;
+      const step = 46.0;
       final max = _dotsController.position.maxScrollExtent;
       final target = (index * step - 48).clamp(0.0, max);
       _dotsController.animateTo(
@@ -365,159 +365,107 @@ class _HeroCarouselState extends State<_HeroCarousel> {
   Widget build(BuildContext context) {
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
+    final p = context.palette;
     final safeIndex = _index >= items.length ? 0 : _index;
-    return SizedBox(
-      height: context.fluidSize(220, 330),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          topRight: Radius.circular(8),
-          bottomLeft: Radius.circular(43),
-          bottomRight: Radius.circular(8),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            PageView.builder(
+    final active = items[safeIndex];
+    final imageHeight = context.fluidSize(180, 270);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: imageHeight,
+            child: PageView.builder(
               controller: _controller,
               itemCount: items.length,
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) {
                 final item = items[index];
-                return Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    RemoteImage(
-                      url: item.image,
-                      semanticLabel:
-                          '${item.kind} ${item.name}, ${item.school}',
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: <Color>[
-                            Colors.black.withValues(alpha: 0.0),
-                            Colors.black.withValues(alpha: 0.06),
-                            Colors.black.withValues(alpha: 0.28),
-                          ],
-                          stops: const <double>[0, 0.55, 1],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 10,
-                      right: 10,
-                      bottom: 64,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF14231B)
-                              .withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.55),
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              item.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppText.body,
-                                fontSize: 14.5,
-                                height: 1.35,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              [
-                                item.school,
-                                item.city,
-                              ].where((part) => part.isNotEmpty).join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppText.body,
-                                fontSize: 11.5,
-                                height: 1.45,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFFF2F5F2),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                return RemoteImage(
+                  url: item.image,
+                  semanticLabel: '${item.kind} ${item.name}, ${item.school}',
                 );
               },
             ),
-            if (items.length > 1)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
-                child: Row(
-                  children: <Widget>[
-                    _HeroControlButton(
-                      label: '←',
-                      tooltip: 'Предыдущая фотография',
-                      onTap: _previous,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Center(
-                        child: SingleChildScrollView(
-                          controller: _dotsController,
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              for (var i = 0; i < items.length; i++)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 1.5,
-                                  ),
-                                  child: _HeroDot(
-                                    number: i + 1,
-                                    active: i == safeIndex,
-                                    onTap: () => _goTo(i),
-                                  ),
-                                ),
-                            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                active.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.title(p).copyWith(fontSize: 14.5, height: 1.3),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  active.school,
+                  active.city,
+                ].where((part) => part.isNotEmpty).join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+        if (items.length > 1) ...<Widget>[
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              _HeroControlButton(
+                label: '←',
+                tooltip: 'Предыдущая фотография',
+                onTap: _previous,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    controller: _dotsController,
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        for (var i = 0; i < items.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 1),
+                            child: _HeroDot(
+                              number: i + 1,
+                              active: i == safeIndex,
+                              onTap: () => _goTo(i),
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    _HeroControlButton(
-                      label: '→',
-                      tooltip: 'Следующая фотография',
-                      onTap: _next,
-                    ),
-                    const SizedBox(width: 4),
-                    _HeroControlButton(
-                      label: _paused ? 'Играть' : 'Пауза',
-                      tooltip: _paused
-                          ? 'Продолжить смену фотографий'
-                          : 'Приостановить смену фотографий',
-                      onTap: () => setState(() => _paused = !_paused),
-                      minWidth: 64,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-          ],
-        ),
-      ),
+              const SizedBox(width: 4),
+              _HeroControlButton(
+                label: '→',
+                tooltip: 'Следующая фотография',
+                onTap: _next,
+              ),
+              const SizedBox(width: 4),
+              _HeroControlButton(
+                label: _paused ? 'Играть' : 'Пауза',
+                tooltip: _paused
+                    ? 'Продолжить смену фотографий'
+                    : 'Приостановить смену фотографий',
+                onTap: () => setState(() => _paused = !_paused),
+                minWidth: 64,
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

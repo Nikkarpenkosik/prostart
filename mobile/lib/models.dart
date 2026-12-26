@@ -468,6 +468,7 @@ class SiteData {
     required this.volunteerCampaigns,
     required this.documents,
     required this.vacancies,
+    this.botUsername = '',
   });
 
   static const SiteData empty = SiteData(
@@ -483,6 +484,7 @@ class SiteData {
   final List<VolunteerCampaign> volunteerCampaigns;
   final List<DocumentItem> documents;
   final List<Vacancy> vacancies;
+  final String botUsername;
 
   factory SiteData.fromJson(Map<String, dynamic> json) => SiteData(
         gallery: asMapList(json['gallery']).map(GalleryItem.fromJson).toList(growable: false),
@@ -491,6 +493,7 @@ class SiteData {
             asMapList(json['volunteerCampaigns']).map(VolunteerCampaign.fromJson).toList(growable: false),
         documents: asMapList(json['documents']).map(DocumentItem.fromJson).toList(growable: false),
         vacancies: asMapList(json['vacancies']).map(Vacancy.fromJson).toList(growable: false),
+        botUsername: asString(json['botUsername']),
       );
 }
 

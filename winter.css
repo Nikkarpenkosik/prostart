@@ -660,13 +660,14 @@ html[data-a11y="1"] .hero-caption { top: 14px; bottom: auto; }
 .intro-copy > p { max-width: none; margin-bottom: 14px; font-size: 14px; line-height: 1.65; }
 .intro-proof { align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.45; }
 .proof-icon { width: 26px; height: 26px; flex: 0 0 26px; }
-.intro-art.hero-carousel { order: 2; min-height: 200px; height: clamp(200px, 56vw, 260px); max-height: 260px; border-width: 3px; border-radius: 16px 16px 16px 28px; }
-.hero-caption { left: 9px; right: 9px; bottom: 106px; padding: 9px 11px; border-radius: 11px; gap: 2px; }
-.hero-caption strong { font-size: 12px; }
-.hero-caption span { font-size: 10px; }
-.hero-controls { left: 4px; right: 4px; bottom: 8px; gap: 4px; flex-wrap: wrap; row-gap: 4px; }
+.intro-art.hero-carousel { order: 2; min-height: 0; height: auto; max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; border-width: 3px; border-radius: 16px 16px 16px 28px; background: var(--surface); }
+.hero-stage { position: relative; inset: auto; width: 100%; height: clamp(156px, 45vw, 204px); flex: 0 0 auto; overflow: hidden; }
+.hero-caption { position: static; left: auto; right: auto; bottom: auto; margin: 0; padding: 10px 12px 2px; border: 0; border-radius: 0; background: transparent; color: var(--ink); gap: 2px; }
+.hero-caption strong { color: var(--ink); font-size: 12.5px; }
+.hero-caption span { color: var(--muted); font-size: 10.5px; }
+.hero-controls { position: static; left: auto; right: auto; bottom: auto; padding: 4px 8px 10px; gap: 4px; flex-wrap: wrap; row-gap: 4px; }
 .hero-controls button { min-width: var(--tap); min-height: var(--tap); }
-.hero-dots { order: 1; flex: 1 0 100%; justify-content: center; gap: 1px; flex-wrap: wrap; }
+.hero-dots { order: 1; flex: 1 0 100%; justify-content: center; gap: 0; flex-wrap: nowrap; }
 .hero-dots button { min-width: var(--tap); width: var(--tap); min-height: var(--tap); height: var(--tap); }
 #heroPrev { order: 2; }
 #heroNext { order: 3; }
@@ -1139,10 +1140,11 @@ body.filters-open .filter-fields { display: flex; flex-direction: column; gap: 1
   .intro-proof { align-items: center; gap: 9px; font-size: 13px; }
   .proof-icon { width: 27px; height: 27px; flex-basis: 27px; }
   .intro-art.hero-carousel { order: 0; min-height: 330px; height: 100%; max-height: 350px; border-width: 5px; border-radius: 8px 8px 8px 58px; }
-  .hero-caption { left: 14px; right: 14px; bottom: 114px; padding: 12px 14px; border-radius: 13px; }
-  .hero-caption strong { font-size: 14px; }
-  .hero-caption span { font-size: 11px; }
-  .hero-controls { left: 14px; right: 14px; bottom: 13px; gap: 7px; }
+  .hero-stage { position: absolute; inset: 0; height: auto; }
+  .hero-caption { position: absolute; left: 14px; right: 14px; bottom: 114px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.55); border-radius: 13px; background: rgba(20,35,27,.88); color: #fff; }
+  .hero-caption strong { color: #fff; font-size: 14px; }
+  .hero-caption span { color: #f2f5f2; font-size: 11px; }
+  .hero-controls { position: absolute; left: 14px; right: 14px; bottom: 13px; padding: 0; gap: 7px; }
   .hero-controls .hero-pause { padding: 0 12px; font-size: 11px; }
   .winter-decoration-one { left: 2vw; }
   .winter-decoration-two { right: 2.5vw; }
