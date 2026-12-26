@@ -123,6 +123,7 @@ for (const key of ['brest', 'vitebsk', 'gomel', 'grodno', 'minsk-region', 'minsk
 const mapWidget = read('mobile/lib/widgets/belarus_region_map.dart');
 assert.ok(mapWidget.includes('CustomPainter'), 'Карта Беларуси рисуется нативно через CustomPainter');
 assert.ok(mapWidget.includes("Key('belarus-region-map')"), 'У карты есть ключ для тестов и касаний');
+assert.ok(mapWidget.includes('disableAnimations'), 'Карта и чипы уважают системное уменьшение движения');
 assert.ok(read('mobile/lib/screens/jobs_screen.dart').includes('RegionPickerCard'), 'Карта подключена к экрану вакансий');
 assert.ok(read('mobile/lib/logic.dart').includes('regionForVacancy'), 'Регион вакансии определяется в логике приложения');
 for (const file of ['data/api_service.dart', 'data/app_state.dart', 'utils/links.dart', 'widgets/common.dart', 'widgets/ai_sheet.dart', 'widgets/vacancy_card.dart', 'screens/root_shell.dart', 'screens/home_screen.dart', 'screens/jobs_screen.dart', 'screens/job_detail_screen.dart', 'screens/detachments_screen.dart', 'screens/profile_screen.dart', 'screens/volunteer_screen.dart', 'screens/more_screen.dart', 'screens/my_applications_screen.dart', 'screens/rights_screen.dart', 'screens/activity_screen.dart', 'screens/documents_screen.dart', 'screens/news_screen.dart', 'screens/submit_screen.dart', 'screens/about_screen.dart']) {

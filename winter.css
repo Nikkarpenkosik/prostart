@@ -555,6 +555,10 @@ html[data-a11y="1"] .winter-orb { display:none; }
 .motion-reveal.is-visible.job-card:hover,
 .motion-reveal.is-visible.detachment-card:hover { transform:translateY(-3px); }
 @keyframes prostart-reveal { from { opacity:0; transform:translateY(24px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+/* Подборка вакансий: короткий подъём и мягкая лесенка после смены региона или фильтра. */
+.jobs-grid .motion-reveal:not(.is-visible) { transform:translateY(10px) scale(.995); }
+.jobs-grid .motion-reveal.is-visible { transform:none; animation:prostart-card-settle .36s cubic-bezier(.2,.75,.25,1) backwards; animation-delay:calc(var(--reveal-order,0) * 42ms); }
+@keyframes prostart-card-settle { from { opacity:0; transform:translateY(10px) scale(.995); } to { opacity:1; transform:translateY(0) scale(1); } }
 .button, .hero-controls button, .filter-submit { transition:transform .2s ease,box-shadow .2s ease,background .2s ease; }
 .button:hover, .filter-submit:hover { transform:translateY(-3px); box-shadow:0 9px 20px rgba(30,85,56,.18); }
 .button span[aria-hidden="true"], .button > span:last-child { display:inline-block; transition:transform .2s ease; }

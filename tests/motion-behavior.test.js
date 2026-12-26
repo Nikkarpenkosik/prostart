@@ -33,7 +33,7 @@ assert.doesNotMatch(source,/\.innerHTML\s*=/,'Подписи карусели в
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 for(const id of ['heroCarousel','heroImageA','heroImageB','heroTitle','heroMeta','heroDots','heroPrev','heroNext','heroPause'])assert.ok(html.includes(`id="${id}"`),id);
 assert.ok(html.includes('src="data/hero-slides.js"'));
-assert.ok(html.includes('src="motion.js"'));
+assert.match(html,/src="motion\.js(?:\?[^"]*)?"/);
 const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
 assert.match(server,/PUBLIC_TOP = new Set\(\[[^\]]*'motion\.js'/s);
 assert.match(source,/function initReveals\(\)/);

@@ -111,6 +111,19 @@ assert.ok(html.includes('id="belarusRegionMap"'), 'На странице ест�
 assert.ok(html.includes('id="regionList"'), 'На странице есть список регионов');
 assert.match(appSource, /jobRegion\(j\)===region/, 'Каталог фильтрует вакансии по выбранному региону');
 assert.match(appSource, /renderRegionMap\(list\)/, 'Карта обновляется вместе с подборкой вакансий');
+// 2d. Анимации выбора региона: тактильный отклик, мягкая смена подписи и лесенка карточек.
+assert.match(appSource, /is-pressed/, 'Карта показывает нажатие области до отпускания');
+assert.match(appSource, /status\.animate\(/, 'Подпись выбранного региона плавно сменяется');
+const motionSource = fs.readFileSync(path.join(root, 'motion.js'), 'utf8');
+assert.match(motionSource, /function registerNodes\(nodes\)/, 'Появившиеся карточки получают общую очередь появления');
+assert.match(motionSource, /registerNodes\(nodes\);\s*\}\);\s*mutations\.observe/, 'MutationObserver запускает лесенку для всей пачки карточек');
+const mapCss = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+assert.match(mapCss, /@keyframes region-selected-settle/, 'Выбранный регион мягко «оседает» на карте');
+assert.match(mapCss, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.region-group\.is-selected \.region-label\s*\{[^}]*animation:\s*none/s, 'Reduced motion отключает анимацию выбранного региона');
+assert.match(mapCss, /html\[data-effects="off"\] \.region-group\.is-selected \.region-label\s*\{\s*animation:\s*none/, 'Режим без эффектов отключает анимацию карты');
+const settleCss = fs.readFileSync(path.join(root, 'winter.css'), 'utf8');
+assert.match(settleCss, /\.jobs-grid \.motion-reveal\.is-visible\s*\{[^}]*animation:\s*prostart-card-settle/s, 'Карточки вакансий появляются коротким подъёмом');
+assert.match(settleCss, /@keyframes prostart-card-settle/, 'У карточек вакансий своя мягкая анимация');
 
 // Снимок фида не должен содержать вакансий вне диапазона 14–18 лет.
 const feedSandbox = { window: {} };

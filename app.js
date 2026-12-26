@@ -163,6 +163,7 @@
   const city=$('#cityFilter'), category=$('#categoryFilter');
   const regionConfig=window.BELARUS_REGIONS||{regions:{},order:[],drawOrder:[],viewBox:'0 0 640 560'};
   let selectedRegion='';
+  let lastRegionStatus='';
   function buildRegionMap(){
     const map=$('#belarusRegionMap'), list=$('#regionList'), panel=$('#regionMapPanel');
     if(!map||!list)return;
@@ -236,7 +237,17 @@
     if(status){
       const total=list?list.length:0, forms=['предложение','предложения','предложений'];
       const active=selectedRegion?regions[selectedRegion]:null;
-      status.textContent=active?`${active.name}: ${total} ${plural(total,forms)}.`:`Показаны вакансии всех регионов — ${total} ${plural(total,forms)}.`;
+      const nextStatus=active?`${active.name}: ${total} ${plural(total,forms)}.`:`Показаны вакансии всех регионов — ${total} ${plural(total,forms)}.`;
+      if(status.textContent!==nextStatus){
+        status.textContent=nextStatus;
+        const root=document.documentElement;
+        const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if(lastRegionStatus&&status.animate&&!reduced&&root.dataset.a11y!=='1'&&root.dataset.effects!=='off'){
+          status.getAnimations().forEach(a=>a.cancel());
+          status.animate([{opacity:.35,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.2,.7,.3,1)'});
+        }
+      }
+      lastRegionStatus=nextStatus;
     }
   }
   function selectRegion(region){
@@ -271,6 +282,20 @@
     const group=e.target.closest?.('.region-group');
     if(group)selectRegion(group.dataset.region);
   });
+  // Тактильный отклик карты: подсветка области уже при касании, выбор — после отпускания.
+  const regionMap=$('#belarusRegionMap');
+  let pressedRegionGroup=null;
+  function clearRegionPress(){if(pressedRegionGroup){pressedRegionGroup.classList.remove('is-pressed');pressedRegionGroup=null;}}
+  regionMap?.addEventListener('pointerdown',e=>{
+    const group=e.target.closest?.('.region-group');
+    if(!group)return;
+    clearRegionPress();
+    pressedRegionGroup=group;
+    group.classList.add('is-pressed');
+  });
+  document.addEventListener('pointerup',clearRegionPress,{passive:true});
+  document.addEventListener('pointercancel',clearRegionPress,{passive:true});
+  window.addEventListener('blur',clearRegionPress);
   $('#resetFilters')?.addEventListener('click',()=>{['#ageFilter','#jobSearch'].forEach(s=>{const el=$(s);if(el)el.value='';});if(city)city.value='';if(category)category.value='';selectedRegion='';fillFilters();renderJobs();});
   $('#emptyReset')?.addEventListener('click',()=>$('#resetFilters')?.click());
   renderJobs();

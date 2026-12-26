@@ -133,6 +133,9 @@ class _JobsScreenState extends State<JobsScreen> {
     final p = context.palette;
     final vacancies = state.filteredVacancies;
     final isLight = p.brightness == Brightness.light;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final resultSignature =
+        '${state.region}|${state.query}|${state.age ?? ''}|${state.city}|${state.category}';
     final accentFg = isLight ? p.primary : p.accent;
     final accent = accentFg;
 
@@ -358,10 +361,15 @@ class _JobsScreenState extends State<JobsScreen> {
                     for (var i = 0; i < vacancies.length; i++)
                       Padding(
                         padding: EdgeInsets.only(bottom: i == vacancies.length - 1 ? 0 : 10),
-                        child: VacancyCard(
-                          vacancy: vacancies[i],
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => JobDetailScreen(vacancy: vacancies[i])),
+                        child: _SettledVacancyCard(
+                          key: ValueKey<String>('$resultSignature|${vacancies[i].id}|$i'),
+                          order: i,
+                          enabled: !reduceMotion,
+                          child: VacancyCard(
+                            vacancy: vacancies[i],
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => JobDetailScreen(vacancy: vacancies[i])),
+                            ),
                           ),
                         ),
                       ),
@@ -498,6 +506,41 @@ class _PickerButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Мягкое появление карточки вакансии после смены региона или фильтра:
+/// короткий подъём, без изменения высоты списка и с лесенкой для первых карточек.
+class _SettledVacancyCard extends StatelessWidget {
+  const _SettledVacancyCard({
+    super.key,
+    required this.order,
+    required this.enabled,
+    required this.child,
+  });
+
+  final int order;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    final delay = order.clamp(0, 5) * 42;
+    final total = 320 + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

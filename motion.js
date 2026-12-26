@@ -111,10 +111,7 @@
         }
       },{threshold:.08,rootMargin:'0px 0px 30px'});
     }
-    function register(scope=document){
-      const nodes=[];
-      if(scope.nodeType===1&&scope.matches?.(selector))nodes.push(scope);
-      if(scope.querySelectorAll)nodes.push(...scope.querySelectorAll(selector));
+    function registerNodes(nodes){
       nodes.forEach((el,order)=>{
         if(el.classList.contains('motion-reveal'))return;
         el.classList.add('motion-reveal');
@@ -123,11 +120,23 @@
         else observer.observe(el);
       });
     }
+    function register(scope=document){
+      const nodes=[];
+      if(scope.nodeType===1&&scope.matches?.(selector))nodes.push(scope);
+      if(scope.querySelectorAll)nodes.push(...scope.querySelectorAll(selector));
+      registerNodes(nodes);
+    }
     register();
     const main=document.getElementById('main');
     if(main){
       const mutations=new MutationObserver(records=>{
-        for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)register(node);
+        const nodes=[];
+        for(const record of records)for(const node of record.addedNodes){
+          if(node.nodeType!==1)continue;
+          if(node.matches?.(selector))nodes.push(node);
+          if(node.querySelectorAll)nodes.push(...node.querySelectorAll(selector));
+        }
+        if(nodes.length)registerNodes(nodes);
       });
       mutations.observe(main,{childList:true,subtree:true});
     }

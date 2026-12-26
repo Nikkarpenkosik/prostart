@@ -1295,18 +1295,26 @@ html[data-a11y="1"] img { image-rendering: auto; }
 .region-map-canvas { min-width: 0; padding: 2px 0; }
 .region-map-canvas svg { display: block; width: 100%; height: auto; overflow: visible; }
 .region-group { cursor: pointer; }
-.region-shape { fill: var(--map-0); stroke: var(--map-stroke); stroke-width: 2.1; stroke-linejoin: round; transition: fill .2s ease, stroke .2s ease, filter .2s ease; }
+.region-shape { fill: var(--map-0); stroke: var(--map-stroke); stroke-width: 2.1; stroke-linejoin: round; transition: fill .24s cubic-bezier(.2,.75,.25,1), stroke .24s cubic-bezier(.2,.75,.25,1), stroke-width .24s cubic-bezier(.2,.75,.25,1), filter .18s ease; }
 .region-group[data-level="1"] .region-shape { fill: var(--map-1); }
 .region-group[data-level="2"] .region-shape { fill: var(--map-2); }
 .region-group[data-level="3"] .region-shape { fill: var(--map-3); }
 .region-group[data-level="4"] .region-shape { fill: var(--map-4); }
 .region-group:not(.is-selected):hover .region-shape { filter: brightness(1.06); stroke: var(--green); stroke-width: 2.6; }
+.region-group.is-pressed .region-shape { filter: brightness(.94); stroke-width: 2.8; }
 .region-group.is-selected .region-shape { fill: #144d31; stroke: #f0c23e; stroke-width: 2.8; }
 :root[data-theme="dark"] .region-group.is-selected .region-shape { fill: #f0c23e; stroke: #ffffff; }
 .region-city-shape { stroke-width: 2.4; }
 .region-city-hit { fill: transparent; pointer-events: all; }
-.region-label { fill: var(--map-ink); font-family: var(--font); font-size: 12px; font-weight: 800; letter-spacing: -.01em; paint-order: stroke; stroke: var(--map-halo); stroke-width: 2.4px; stroke-linejoin: round; pointer-events: none; user-select: none; }
-.region-count { font-size: 15px; font-weight: 900; fill: var(--green); }
+.region-label { fill: var(--map-ink); font-family: var(--font); font-size: 12px; font-weight: 800; letter-spacing: -.01em; paint-order: stroke; stroke: var(--map-halo); stroke-width: 2.4px; stroke-linejoin: round; pointer-events: none; user-select: none; transform-box: fill-box; transform-origin: center; transition: fill .2s ease, stroke .2s ease, opacity .16s ease; }
+.region-count { font-size: 15px; font-weight: 900; fill: var(--green); transition: fill .2s ease, stroke .2s ease; }
+.region-group.is-pressed .region-label { opacity: .86; }
+.region-group.is-selected .region-label { animation: region-selected-settle .34s cubic-bezier(.2,.9,.3,1); }
+@keyframes region-selected-settle {
+  0% { transform: scale(.94); opacity: .78; }
+  58% { transform: scale(1.045); opacity: 1; }
+  100% { transform: scale(1); }
+}
 .region-group[data-level="4"]:not(.region-city) .region-label,
 .region-group[data-level="4"]:not(.region-city) .region-count { fill: #ffffff; stroke: transparent; }
 .region-group.is-selected:not(.region-city) .region-label,
@@ -1314,7 +1322,9 @@ html[data-a11y="1"] img { image-rendering: auto; }
 :root[data-theme="dark"] .region-group.is-selected:not(.region-city) .region-label,
 :root[data-theme="dark"] .region-group.is-selected:not(.region-city) .region-count { fill: #1d241e; }
 .region-map-side { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.region-all-button, .region-list-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border: 1px solid var(--line); border-radius: 11px; background: transparent; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; text-align: left; transition: border-color .18s ease, background .18s ease, color .18s ease; }
+.region-all-button, .region-list-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border: 1px solid var(--line); border-radius: 11px; background: transparent; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; text-align: left; transition: border-color .18s ease, background .18s ease, color .18s ease, transform .16s cubic-bezier(.2,.75,.25,1), box-shadow .18s ease; }
+.region-all-button:active, .region-list-button:active { transform: scale(.965); }
+.region-all-button[aria-pressed="true"], .region-list-button[aria-pressed="true"] { box-shadow: 0 4px 12px rgba(40,110,68,.16); }
 .region-all-button { min-height: 39px; padding: 8px 12px; border-color: rgba(40,110,68,.36); background: rgba(40,110,68,.06); color: var(--green); font-size: 12px; }
 .region-all-button span { display: inline-grid; min-width: 27px; height: 23px; padding: 0 7px; place-items: center; border-radius: 999px; background: var(--green-action); color: #ffffff; font-size: 11px; font-weight: 900; }
 .region-list { display: grid; gap: 5px; }
@@ -1328,7 +1338,7 @@ html[data-a11y="1"] img { image-rendering: auto; }
 :root[data-theme="dark"] .region-all-button { background: rgba(121,201,142,.08); border-color: rgba(121,201,142,.32); color: var(--green); }
 :root[data-theme="dark"] .region-all-button:hover, :root[data-theme="dark"] .region-list-button:hover { background: rgba(121,201,142,.08); }
 :root[data-theme="dark"] .region-all-button[aria-pressed="true"], :root[data-theme="dark"] .region-list-button[aria-pressed="true"] { background: var(--green-action); border-color: var(--green-action); color: #ffffff; }
-.region-map-status { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.region-map-status { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; will-change: opacity, transform; }
 .region-map-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
 .region-map-foot a { color: var(--muted); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .region-map-foot a:hover { color: var(--green); }
@@ -1346,6 +1356,23 @@ html[data-a11y="1"] .region-map-panel .region-group.is-selected:not(.region-city
 html[data-a11y="1"] .region-map-panel .region-group.is-selected:not(.region-city) .region-count { fill: #ffffff !important; }
 html[data-a11y="1"] .region-map-panel .region-list-button,
 html[data-a11y="1"] .region-map-panel .region-all-button { min-height: 52px; font-size: 15px; }
+html[data-a11y="1"] .region-group.is-selected .region-label { animation: none !important; }
+html[data-effects="off"] .region-group.is-selected .region-label { animation: none; }
+html[data-a11y="1"] .region-shape,
+html[data-a11y="1"] .region-label,
+html[data-a11y="1"] .region-count,
+html[data-a11y="1"] .region-all-button,
+html[data-a11y="1"] .region-list-button,
+html[data-effects="off"] .region-shape,
+html[data-effects="off"] .region-label,
+html[data-effects="off"] .region-count,
+html[data-effects="off"] .region-all-button,
+html[data-effects="off"] .region-list-button { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .region-shape, .region-label, .region-count, .region-all-button, .region-list-button { transition: none !important; }
+  .region-group.is-selected .region-label { animation: none !important; }
+  .region-all-button:active, .region-list-button:active { transform: none; }
+}
 @media (max-width: 820px) {
   .region-map-panel { padding: 17px 16px 12px; }
   .region-map-head { align-items: flex-start; flex-direction: column; gap: 5px; }

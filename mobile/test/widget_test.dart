@@ -242,6 +242,56 @@ void main() {
     expect(state.filtersActive, isFalse);
   });
 
+  testWidgets('Карта: тактильный отклик чипа и reduced motion', (WidgetTester tester) async {
+    _phoneSurface(tester, height: 1900);
+    final api = FakeProstartApi(offline: true);
+    final state = await _loadedState(tester, api);
+    await tester.pumpWidget(_harness(state, const JobsScreen()));
+    await tester.pumpAndSettle();
+
+    final allChip = find.byKey(const Key('region-chip-all'));
+    final press = await tester.startGesture(tester.getCenter(allChip));
+    await tester.pump(const Duration(milliseconds: 160));
+    final pressedScale = tester.widget<AnimatedScale>(
+      find.descendant(of: allChip, matching: find.byType(AnimatedScale)),
+    );
+    expect(pressedScale.scale, lessThan(1), reason: 'При касании чип слегка сжимается');
+    await press.up();
+    await tester.pumpAndSettle();
+    final releasedScale = tester.widget<AnimatedScale>(
+      find.descendant(of: allChip, matching: find.byType(AnimatedScale)),
+    );
+    expect(releasedScale.scale, 1);
+
+    // Включаем режим уменьшения движения: выбор региона применяется сразу, без промежуточных анимаций.
+    await tester.pumpWidget(
+      _harness(
+        state,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: const JobsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mapFinder = find.byKey(const Key('belarus-region-map'));
+    final mapRect = tester.getRect(mapFinder);
+    await tester.tapAt(mapRect.topLeft + Offset(426.3 / 640 * mapRect.width, 435.3 / 560 * mapRect.height));
+    await tester.pump();
+    expect(state.region, 'gomel');
+    final gomelVacancies = filterVacancies(state.vacancies, region: 'gomel');
+    expect(find.text('Гомельская область: ${pluralVacancies(gomelVacancies.length)}.'), findsOneWidget);
+    final statusSwitcher = tester.widget<AnimatedSwitcher>(
+      find.descendant(
+        of: find.byKey(const Key('region-map-card')),
+        matching: find.byType(AnimatedSwitcher),
+      ),
+    );
+    expect(statusSwitcher.duration, Duration.zero, reason: 'При reduced motion подпись меняется без анимации');
+  });
+
   testWidgets('Каталог: пустой результат показывает подсказку', (WidgetTester tester) async {
     _phoneSurface(tester, height: 2400);
     final api = FakeProstartApi(offline: true);

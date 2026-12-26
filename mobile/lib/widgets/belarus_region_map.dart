@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
@@ -67,6 +68,7 @@ class RegionPickerCard extends StatelessWidget {
     final p = context.palette;
     final isLight = p.brightness == Brightness.light;
     final accent = isLight ? p.primary : p.accent;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final total = counts.values.fold<int>(0, (sum, value) => sum + value);
     final active = _activeRegion;
     final status = active == null
@@ -140,9 +142,46 @@ class RegionPickerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 9),
-          Text(
-            status,
-            style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.35),
+          // Фиксированная высота не даёт карточке прыгать, когда меняется длина подписи.
+          SizedBox(
+            height: 32,
+            child: AnimatedSwitcher(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.centerLeft,
+                children: <Widget>[
+                  ...previousChildren,
+                  if (currentChild != null) currentChild,
+                ],
+              ),
+              transitionBuilder: (child, animation) {
+                if (reduceMotion) return child;
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.16),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+                );
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: Align(
+                key: ValueKey<String>(status),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  status,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.35),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           Row(
@@ -184,7 +223,7 @@ class RegionPickerCard extends StatelessWidget {
   }
 }
 
-class _RegionChip extends StatelessWidget {
+class _RegionChip extends StatefulWidget {
   const _RegionChip({
     super.key,
     required this.label,
@@ -199,63 +238,103 @@ class _RegionChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_RegionChip> createState() => _RegionChipState();
+}
+
+class _RegionChipState extends State<_RegionChip> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final isLight = p.brightness == Brightness.light;
     final active = isLight ? p.primary : p.accent;
     final activeFg = isLight ? p.onPrimary : const Color(0xFF0D2415);
-    final foreground = selected ? activeFg : p.ink;
-    final countFg = selected ? activeFg : (isLight ? p.primary : p.accent);
-    return Material(
-      color: selected ? active : p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: selected ? active : p.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 38),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 7, 7, 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: AppText.body,
-                    fontSize: 12,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                    color: foreground,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 23),
-                  height: 21,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? activeFg.withValues(alpha: 0.2)
-                        : p.surfaceSoft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                      fontFamily: AppText.body,
-                      fontSize: 10.5,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                      color: countFg,
+    final foreground = widget.selected ? activeFg : p.ink;
+    final countFg = widget.selected ? activeFg : (isLight ? p.primary : p.accent);
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      child: AnimatedScale(
+        scale: _pressed && !reduceMotion ? 0.96 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : Duration(milliseconds: _pressed ? 110 : 210),
+        curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 190),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: widget.selected ? active : p.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: widget.selected ? active : p.line),
+            boxShadow: widget.selected
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: active.withValues(alpha: 0.18),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
+                  ]
+                : null,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.onTap,
+              onHighlightChanged: (pressed) {
+                if (reduceMotion || _pressed == pressed) return;
+                setState(() => _pressed = pressed);
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 38),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 7, 7, 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        widget.label,
+                        style: TextStyle(
+                          fontFamily: AppText.body,
+                          fontSize: 12,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: foreground,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 23),
+                        height: 21,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: widget.selected
+                              ? activeFg.withValues(alpha: 0.2)
+                              : p.surfaceSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${widget.count}',
+                          style: TextStyle(
+                            fontFamily: AppText.body,
+                            fontSize: 10.5,
+                            height: 1.1,
+                            fontWeight: FontWeight.w800,
+                            color: countFg,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -282,9 +361,16 @@ class BelarusRegionMap extends StatefulWidget {
   State<BelarusRegionMap> createState() => _BelarusRegionMapState();
 }
 
-class _BelarusRegionMapState extends State<BelarusRegionMap> {
+class _BelarusRegionMapState extends State<BelarusRegionMap>
+    with SingleTickerProviderStateMixin {
   late final List<RegionGeometry> _ordered;
   late final Map<String, Path> _paths;
+  late final AnimationController _selectionController;
+  String _fromSelected = '';
+  Map<String, int> _fromCounts = const <String, int>{};
+  bool _animatePop = false;
+  String? _pressedKey;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -295,6 +381,47 @@ class _BelarusRegionMapState extends State<BelarusRegionMap> {
       for (final region in _ordered)
         if (!region.isCity) region.key: _buildPath(region),
     };
+    _fromSelected = widget.selected;
+    _fromCounts = Map<String, int>.of(widget.counts);
+    _selectionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+      value: 1,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (_reduceMotion && _selectionController.isAnimating) {
+      _selectionController.stop();
+      _selectionController.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant BelarusRegionMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed =
+        oldWidget.selected != widget.selected ||
+        !mapEquals(oldWidget.counts, widget.counts);
+    if (!changed) return;
+    _fromSelected = oldWidget.selected;
+    _fromCounts = Map<String, int>.of(oldWidget.counts);
+    _animatePop =
+        oldWidget.selected != widget.selected && widget.selected.isNotEmpty;
+    if (_reduceMotion) {
+      _selectionController.value = 1;
+    } else {
+      _selectionController.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _selectionController.dispose();
+    super.dispose();
   }
 
   Path _buildPath(RegionGeometry region) {
@@ -336,6 +463,11 @@ class _BelarusRegionMapState extends State<BelarusRegionMap> {
     return null;
   }
 
+  void _setPressed(String? key) {
+    if (_pressedKey == key) return;
+    setState(() => _pressedKey = key);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -347,20 +479,39 @@ class _BelarusRegionMapState extends State<BelarusRegionMap> {
           return GestureDetector(
             key: const Key('belarus-region-map'),
             behavior: HitTestBehavior.opaque,
+            onTapDown: (details) {
+              final region = _hitTest(details.localPosition / scale);
+              if (region != null) _setPressed(region.key);
+            },
             onTapUp: (details) {
               final region = _hitTest(details.localPosition / scale);
+              _setPressed(null);
               if (region != null) widget.onSelected(region.key);
             },
+            onTapCancel: () => _setPressed(null),
             child: ExcludeSemantics(
               child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: _BelarusMapPainter(
-                    regions: _ordered,
-                    paths: _paths,
-                    selected: widget.selected,
-                    counts: widget.counts,
-                    palette: p,
-                  ),
+                child: AnimatedBuilder(
+                  animation: _selectionController,
+                  builder: (context, _) {
+                    final progress = _reduceMotion
+                        ? 1.0
+                        : _selectionController.value;
+                    return CustomPaint(
+                      painter: _BelarusMapPainter(
+                        regions: _ordered,
+                        paths: _paths,
+                        selected: widget.selected,
+                        counts: widget.counts,
+                        previousSelected: _fromSelected,
+                        previousCounts: _fromCounts,
+                        progress: progress,
+                        popSelected: _animatePop,
+                        pressedKey: _pressedKey,
+                        palette: p,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -377,6 +528,11 @@ class _BelarusMapPainter extends CustomPainter {
     required this.paths,
     required this.selected,
     required this.counts,
+    required this.previousSelected,
+    required this.previousCounts,
+    required this.progress,
+    required this.popSelected,
+    required this.pressedKey,
     required this.palette,
   });
 
@@ -384,9 +540,41 @@ class _BelarusMapPainter extends CustomPainter {
   final Map<String, Path> paths;
   final String selected;
   final Map<String, int> counts;
+  final String previousSelected;
+  final Map<String, int> previousCounts;
+  final double progress;
+  final bool popSelected;
+  final String? pressedKey;
   final AppPalette palette;
 
   static const double _mapWidth = 640;
+
+  Color _fillFor({
+    required int level,
+    required bool isSelected,
+    required bool isDark,
+    required List<Color> fills,
+  }) {
+    if (isSelected) {
+      return isDark ? const Color(0xFFF0C23E) : const Color(0xFF144D31);
+    }
+    return fills[level.clamp(0, fills.length - 1)];
+  }
+
+  Color _strokeFor({required bool isSelected, required bool isDark}) {
+    if (isSelected) return isDark ? Colors.white : const Color(0xFFF0C23E);
+    return isDark ? const Color(0xFF1D241E) : const Color(0xFFFFFEF8);
+  }
+
+  Color _labelFor({
+    required bool isSelected,
+    required int level,
+    required bool isDark,
+  }) {
+    if (isSelected) return isDark ? const Color(0xFF1D241E) : Colors.white;
+    if (level == 4) return Colors.white;
+    return isDark ? const Color(0xFFEEF4EF) : const Color(0xFF183C29);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -400,6 +588,11 @@ class _BelarusMapPainter extends CustomPainter {
       0,
       (max, value) => math.max(max, value),
     );
+    final previousMaxCount = previousCounts.values.fold<int>(
+      0,
+      (max, value) => math.max(max, value),
+    );
+    final t = Curves.easeOutCubic.transform(progress.clamp(0.0, 1.0));
     final haloColor = isDark
         ? const Color(0xE61D241E)
         : const Color(0xEBFFFEF8);
@@ -407,19 +600,47 @@ class _BelarusMapPainter extends CustomPainter {
         ? const Color(0xFFEEF4EF)
         : const Color(0xFF183C29);
     final normalCount = isDark ? palette.accent : palette.primary;
+    final pressOverlay = Paint()
+      ..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08)
+      ..style = PaintingStyle.fill;
 
     for (final region in regions) {
       final count = counts[region.key] ?? 0;
       final level = _regionLevel(count, maxCount);
+      final oldCount = previousCounts[region.key] ?? count;
+      final oldLevel = _regionLevel(oldCount, previousMaxCount);
       final isSelected = region.key == selected;
+      final wasSelected = region.key == previousSelected;
+      final fill = Color.lerp(
+        _fillFor(
+          level: oldLevel,
+          isSelected: wasSelected,
+          isDark: isDark,
+          fills: fills,
+        ),
+        _fillFor(
+          level: level,
+          isSelected: isSelected,
+          isDark: isDark,
+          fills: fills,
+        ),
+        t,
+      )!;
+      final stroke = Color.lerp(
+        _strokeFor(isSelected: wasSelected, isDark: isDark),
+        _strokeFor(isSelected: isSelected, isDark: isDark),
+        t,
+      )!;
+      final baseStrokeWidth = region.isCity ? 2.6 : 2.1;
+      final selectedStrokeWidth = region.isCity ? 3.0 : 2.8;
+      final strokeWidth =
+          (wasSelected ? selectedStrokeWidth : baseStrokeWidth) +
+          ((isSelected ? selectedStrokeWidth : baseStrokeWidth) -
+                  (wasSelected ? selectedStrokeWidth : baseStrokeWidth)) *
+              t;
+
       if (region.isCity) {
         final center = region.point!;
-        final fill = isSelected
-            ? (isDark ? const Color(0xFFF0C23E) : const Color(0xFF144D31))
-            : fills[level];
-        final stroke = isSelected
-            ? (isDark ? Colors.white : const Color(0xFFF0C23E))
-            : (isDark ? const Color(0xFF1D241E) : const Color(0xFFFFFEF8));
         canvas.drawCircle(
           center,
           10.5,
@@ -433,9 +654,12 @@ class _BelarusMapPainter extends CustomPainter {
           Paint()
             ..color = stroke
             ..style = PaintingStyle.stroke
-            ..strokeWidth = isSelected ? 3.0 : 2.6,
+            ..strokeWidth = strokeWidth,
         );
-        _drawRegionLabel(
+        if (pressedKey == region.key) {
+          canvas.drawCircle(center, 10.5, pressOverlay);
+        }
+        _drawLabel(
           canvas,
           region,
           count,
@@ -450,12 +674,6 @@ class _BelarusMapPainter extends CustomPainter {
 
       final path = paths[region.key];
       if (path == null) continue;
-      final fill = isSelected
-          ? (isDark ? const Color(0xFFF0C23E) : const Color(0xFF144D31))
-          : fills[level];
-      final stroke = isSelected
-          ? (isDark ? Colors.white : const Color(0xFFF0C23E))
-          : (isDark ? const Color(0xFF1D241E) : const Color(0xFFFFFEF8));
       canvas.drawPath(
         path,
         Paint()
@@ -467,19 +685,17 @@ class _BelarusMapPainter extends CustomPainter {
         Paint()
           ..color = stroke
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isSelected ? 2.8 : 2.1
+          ..strokeWidth = strokeWidth
           ..strokeJoin = StrokeJoin.round,
       );
+      if (pressedKey == region.key) canvas.drawPath(path, pressOverlay);
+      final labelColor = Color.lerp(
+        _labelFor(isSelected: wasSelected, level: oldLevel, isDark: isDark),
+        _labelFor(isSelected: isSelected, level: level, isDark: isDark),
+        t,
+      )!;
       final darkText = isSelected || level == 4;
-      final Color labelColor;
-      if (isSelected) {
-        labelColor = isDark ? const Color(0xFF1D241E) : Colors.white;
-      } else if (level == 4) {
-        labelColor = Colors.white;
-      } else {
-        labelColor = normalLabel;
-      }
-      _drawRegionLabel(
+      _drawLabel(
         canvas,
         region,
         count,
@@ -493,7 +709,57 @@ class _BelarusMapPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _drawRegionLabel(
+  void _drawLabel(
+    Canvas canvas,
+    RegionGeometry region,
+    int count, {
+    required Color nameColor,
+    required Color countColor,
+    required Color? halo,
+    required double nameTop,
+    required double countTop,
+  }) {
+    final pop =
+        popSelected &&
+            region.key == selected &&
+            progress > 0 &&
+            progress < 1
+        ? 1 + 0.075 * math.sin(math.pi * progress)
+        : 1.0;
+    if (pop != 1.0) {
+      final center = region.isCity
+          ? Offset(region.label.dx - 26, region.label.dy + 1)
+          : Offset(region.label.dx, region.label.dy + 2);
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.scale(pop);
+      canvas.translate(-center.dx, -center.dy);
+      _drawLabelText(
+        canvas,
+        region,
+        count,
+        nameColor: nameColor,
+        countColor: countColor,
+        halo: halo,
+        nameTop: nameTop,
+        countTop: countTop,
+      );
+      canvas.restore();
+    } else {
+      _drawLabelText(
+        canvas,
+        region,
+        count,
+        nameColor: nameColor,
+        countColor: countColor,
+        halo: halo,
+        nameTop: nameTop,
+        countTop: countTop,
+      );
+    }
+  }
+
+  void _drawLabelText(
     Canvas canvas,
     RegionGeometry region,
     int count, {
@@ -546,10 +812,7 @@ class _BelarusMapPainter extends CustomPainter {
       letterSpacing: -0.1,
     );
     final fill = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: base.copyWith(color: color),
-      ),
+      text: TextSpan(text: text, style: base.copyWith(color: color)),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
@@ -576,9 +839,5 @@ class _BelarusMapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BelarusMapPainter oldDelegate) =>
-      oldDelegate.selected != selected ||
-      oldDelegate.palette != palette ||
-      oldDelegate.counts.toString() != counts.toString() ||
-      oldDelegate.regions != regions;
+  bool shouldRepaint(covariant _BelarusMapPainter oldDelegate) => true;
 }
