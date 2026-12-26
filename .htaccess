@@ -4,6 +4,8 @@ Options -Indexes
 DirectoryIndex index.html index.php
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
+  AddType application/vnd.android.package-archive .apk
+  AddType application/octet-stream .ipa
 </IfModule>
 
 <IfModule mod_rewrite.c>

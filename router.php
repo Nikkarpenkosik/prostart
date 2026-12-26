@@ -46,7 +46,7 @@ if ($realRoot === false || $file === false || !is_file($file) || !str_starts_wit
 /* Отдаём только публичные каталоги/файлы (как PUBLIC_TOP в server.js). */
 $rel = str_replace('\\', '/', substr($file, strlen($realRoot) + 1));
 $top = explode('/', $rel)[0];
-$publicTop = ['index.html', 'styles.css', 'winter.css', 'app.js', 'winter.js', 'motion.js', 'demo-backend.js', 'site.webmanifest', 'data', 'assets', 'uploads', 'admin'];
+$publicTop = ['index.html', 'styles.css', 'winter.css', 'app.js', 'winter.js', 'motion.js', 'demo-backend.js', 'site.webmanifest', 'data', 'assets', 'uploads', 'admin', 'downloads'];
 if (!in_array($top, $publicTop, true)) return router_not_found();
 
 $mime = [
@@ -55,6 +55,7 @@ $mime = [
     'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf', 'ico' => 'image/x-icon',
 'webmanifest' => 'application/manifest+json; charset=utf-8',
     'woff2' => 'font/woff2', 'woff' => 'font/woff', 'ttf' => 'font/ttf', 'txt' => 'text/plain; charset=utf-8',
+    'apk' => 'application/vnd.android.package-archive', 'ipa' => 'application/octet-stream',
 ];
 $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 $isUpload = $top === 'uploads';

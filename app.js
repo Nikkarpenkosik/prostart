@@ -135,6 +135,19 @@
     const nav=e.target.closest('[data-nav]');
     if(nav){e.preventDefault();showPage(nav.dataset.nav);}
   });
+  // Переход к блоку на главной (например, «Приложение» в подвале) без смены страницы.
+  document.addEventListener('click', e => {
+    const jump=e.target.closest('[data-scroll]');
+    if(!jump)return;
+    const target=document.getElementById(jump.dataset.scroll);
+    if(!target)return;
+    e.preventDefault();
+    const fromOther=currentPage!=='home';
+    if(fromOther){showPage('home');window.scrollTo({top:0,behavior:'instant'});}
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior=fromOther?'instant':preferredScrollBehavior(document.documentElement.dataset.a11y==='1',reducedMotion);
+    requestAnimationFrame(()=>target.scrollIntoView({behavior,block:'start'}));
+  });
   // Выпадающие меню: клик, закрытие вне меню и возврат фокуса по Escape.
   for(const key of ['squad','volunteer']){
     const box=$('#'+key+'Menu'),toggle=$('#'+key+'MenuToggle');

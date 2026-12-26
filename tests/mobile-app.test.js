@@ -136,6 +136,22 @@ assert.ok(api.includes('/api/public') && api.includes('/api/submissions') && api
 assert.ok(exists('mobile/test/logic_test.dart') && exists('mobile/test/widget_test.dart') && exists('mobile/test/fake_api.dart'), 'Нет тестов Flutter');
 assert.ok(read('mobile/README.md').includes('flutter build apk'), 'Инструкция по сборке в mobile/README.md');
 
+// --- скачивание приложения с сайта ---
+const siteHtml = read('index.html');
+assert.ok(siteHtml.includes('id="appDownload"'), 'На главной есть блок скачивания мобильного приложения');
+assert.ok(siteHtml.includes('href="downloads/prostart-android.apk"'), 'Ссылка на APK ведёт на локальный файл');
+assert.ok(siteHtml.includes('href="downloads/prostart-ios-unsigned.ipa"'), 'Ссылка на IPA ведёт на локальный файл');
+assert.ok(siteHtml.includes('Sideloadly'), 'На сайте есть краткий гайд по установке через Sideloadly');
+assert.match(siteHtml, /<a[^>]+download[^>]+href="downloads\/prostart-android\.apk"/, 'APK скачивается по нажатию');
+assert.match(siteHtml, /<a[^>]+download[^>]+href="downloads\/prostart-ios-unsigned\.ipa"/, 'IPA скачивается по нажатию');
+for (const [file, minSize] of [['downloads/prostart-android.apk', 10_000_000], ['downloads/prostart-ios-unsigned.ipa', 1_000_000]]) {
+  assert.ok(exists(file), `Нет файла ${file}`);
+  assert.ok(fs.statSync(path.join(root, file)).size > minSize, `${file} выглядит пустым или повреждённым`);
+}
+assert.match(read('server.js'), /PUBLIC_TOP = new Set\(\[[^\]]*'downloads'/s, 'Node-сервер отдаёт каталог downloads');
+assert.match(read('router.php'), /\$publicTop = \[[^\]]*'downloads'/s, 'PHP-роутер отдаёт каталог downloads');
+assert.ok(read('app.js').includes('data-scroll'), 'Кнопка «Приложение» в подвале ведёт к блоку скачивания');
+
 // --- скрипты npm ---
 const pkg = readJson('package.json');
 assert.ok(pkg.scripts['build:mobile-data'], 'npm-скрипт build:mobile-data');
