@@ -87,6 +87,17 @@
     $('#volunteerMenu')?.classList.remove('open');
     $('#volunteerMenuToggle')?.setAttribute('aria-expanded','false');
   }
+  function closeMobileMenu(returnFocus=false){
+    const nav=$('#primaryNav'), menu=$('#mobileMenuButton');
+    if(!nav||!nav.classList.contains('open'))return;
+    nav.classList.remove('open');
+    closeSquadMenu();
+    closeVolunteerMenu();
+    menu?.setAttribute('aria-expanded','false');
+    menu?.setAttribute('aria-label','Открыть меню');
+    document.body.classList.remove('menu-open');
+    if(returnFocus)menu?.focus({preventScroll:true});
+  }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeHref = u => /^https?:\/\//i.test(u || '') ? u : '#';
   function formatDate(value){ const t = new Date(value); return Number.isFinite(t.getTime()) ? t.toLocaleDateString('ru-RU') : ''; }
@@ -124,8 +135,7 @@
     $('#volunteerMenuToggle')?.classList.toggle('active',volunteerPages.includes(page));
     closeSquadMenu();
     closeVolunteerMenu();
-    $('#primaryNav')?.classList.remove('open');
-    $('#mobileMenuButton')?.setAttribute('aria-expanded','false');
+    closeMobileMenu();
     try { history.replaceState(null,'','#'+page); } catch (_) {}
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({top:0,behavior:preferredScrollBehavior(document.documentElement.dataset.a11y==='1',reducedMotion)});
@@ -168,15 +178,86 @@
     closeSquadMenu();closeVolunteerMenu();$('#'+key+'MenuToggle')?.focus();
   });
   const menu=$('#mobileMenuButton');
-  menu?.addEventListener('click',()=>{const nav=$('#primaryNav');const open=!nav.classList.contains('open');nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));});
+  const primaryNav=$('#primaryNav');
+  function syncToolProxies(){
+    const setState=(name,val)=>{const b=$(`[data-tool-state="${name}"]`);if(b)b.textContent=val;};
+    setState('lang',$('#langToggle')?.textContent?.trim()||'БЕЛ');
+    const snow=$('#snowToggle'), snowActive=snow?.getAttribute('aria-pressed')==='true';
+    setState('snow',snow?.disabled?'Недоступно':snowActive?'Вкл':'Выкл');
+    const proxySnow=$('[data-tool-proxy="snowToggle"]');
+    if(proxySnow){proxySnow.setAttribute('aria-pressed',String(snowActive));proxySnow.disabled=!!snow?.disabled;}
+    const a11yOn=$('#a11yToggle')?.getAttribute('aria-pressed')==='true';
+    setState('a11y',a11yOn?'Вкл':'Выкл');
+    $('[data-tool-proxy="a11yToggle"]')?.setAttribute('aria-pressed',String(a11yOn));
+    const dark=document.documentElement.dataset.theme==='dark';
+    setState('theme',dark?'Вкл':'Выкл');
+    $('[data-tool-proxy="themeToggle"]')?.setAttribute('aria-pressed',String(dark));
+  }
+  function openMobileMenu(){
+    if(!primaryNav)return;
+    primaryNav.classList.add('open');
+    menu?.setAttribute('aria-expanded','true');
+    menu?.setAttribute('aria-label','Закрыть меню');
+    document.body.classList.add('menu-open');
+    syncToolProxies();
+    requestAnimationFrame(()=>primaryNav.querySelector('.nav-link')?.focus({preventScroll:true}));
+  }
+  menu?.addEventListener('click',()=>{
+    if(primaryNav?.classList.contains('open'))closeMobileMenu(true);else openMobileMenu();
+  });
+  $$('[data-tool-proxy]').forEach(btn=>btn.addEventListener('click',()=>{
+    const target=$('#'+btn.dataset.toolProxy);
+    if(target&&!target.disabled)target.click();
+    syncToolProxies();
+  }));
+  ['langToggle','snowToggle','a11yToggle','themeToggle'].forEach(id=>$('#'+id)?.addEventListener('click',()=>requestAnimationFrame(syncToolProxies)));
+  document.addEventListener('prostart:lang',()=>requestAnimationFrame(syncToolProxies));
+  document.addEventListener('prostart:a11y',()=>requestAnimationFrame(syncToolProxies));
+  window.addEventListener('load',()=>requestAnimationFrame(syncToolProxies));
+  document.addEventListener('keydown',e=>{
+    if(!primaryNav?.classList.contains('open'))return;
+    if(e.key==='Escape'){closeMobileMenu(true);return;}
+    if(e.key!=='Tab')return;
+    const items=[menu,...primaryNav.querySelectorAll('button:not([disabled]),a[href]')].filter(el=>el&&el.offsetParent!==null);
+    if(!items.length)return;
+    const first=items[0],last=items[items.length-1];
+    if(!primaryNav.contains(document.activeElement)&&document.activeElement!==menu){e.preventDefault();first.focus();}
+    else if(e.shiftKey&&(document.activeElement===first||document.activeElement===menu)){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
+  syncToolProxies();
   window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)||'home'));
   if(location.hash) showPage(location.hash.slice(1));
 
   // Main catalogue: general vacancies only, no detachment listings.
   const city=$('#cityFilter'), category=$('#categoryFilter');
   const regionConfig=window.BELARUS_REGIONS||{regions:{},order:[],drawOrder:[],viewBox:'0 0 640 560'};
+  const filterPanel=$('#filterPanel'), filterTrigger=$('#mobileFilterTrigger'), filterBackdrop=$('#filterBackdrop');
+  const regionMapPanel=$('#regionMapPanel'), regionMapToggle=$('#regionMapToggle');
   let selectedRegion='';
   let lastRegionStatus='';
+  let filterHistoryPushed=false;
+  function setFiltersOpen(open,opts={}){
+    const isOpen=document.body.classList.contains('filters-open');
+    if(open===isOpen)return;
+    document.body.classList.toggle('filters-open',open);
+    filterTrigger?.setAttribute('aria-expanded',String(open));
+    if(filterBackdrop)filterBackdrop.hidden=!open;
+    if(open){
+      if(window.matchMedia('(max-width: 820px)').matches&&!filterHistoryPushed){
+        try{history.pushState({...history.state,prostartFilters:true},'');filterHistoryPushed=true;}catch(_){}
+      }
+      requestAnimationFrame(()=>$('#ageFilter')?.focus({preventScroll:true}));
+    }else{
+      if(filterHistoryPushed&&!opts.fromPop){filterHistoryPushed=false;try{history.back();}catch(_){}}
+      else filterHistoryPushed=false;
+      if(!opts.noFocus)filterTrigger?.focus({preventScroll:true});
+    }
+  }
+  function setRegionMapOpen(open){
+    regionMapPanel?.classList.toggle('is-open',open);
+    regionMapToggle?.setAttribute('aria-expanded',String(open));
+  }
   function buildRegionMap(){
     const map=$('#belarusRegionMap'), list=$('#regionList'), panel=$('#regionMapPanel');
     if(!map||!list)return;
@@ -231,6 +312,9 @@
     const scope=filteredJobs({ignoreRegion:true});
     for(const j of scope){const key=jobRegion(j);if(key&&Object.prototype.hasOwnProperty.call(counts,key))counts[key]++;}
     const max=Math.max(1,...Object.values(counts));
+    const active=selectedRegion?regions[selectedRegion]:null;
+    const toggleText=$('#regionMapToggleText');
+    if(toggleText)toggleText.textContent=active?(active.name||'Регион'):'Вся Беларусь';
     const allButton=$('#regionAllButton'), allCount=$('#regionAllCount');
     if(allButton)allButton.setAttribute('aria-pressed',String(!selectedRegion));
     if(allCount)allCount.textContent=String(scope.length);
@@ -269,12 +353,13 @@
     selectedRegion=(regionConfig.regions||{})[target]?target:'';
     fillFilters();
     renderJobs();
+    if(window.matchMedia('(max-width: 820px)').matches)setRegionMapOpen(false);
   }
   buildRegionMap();
   fillFilters();
   function renderJobs(){
     const list=filteredJobs(), grid=$('#jobsGrid'); if(!grid)return;
-    grid.innerHTML=list.map(j=>`<article class="job-card"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p>${j.sourceName||j.sourceUrl?`<p class="job-source">Источник: ${sourceRef(j)}</p>`:''}<div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
+    grid.innerHTML=list.map(j=>`<article class="job-card" data-job="${esc(j.id)}"><div class="job-topline"><span class="job-category">${esc(j.category||'Вакансия')}</span><span class="job-badge">${esc(j.tag||'Вакансия')}</span></div><h4>${esc(j.title)}</h4><p class="job-employer">${esc(j.employer)}</p><p class="job-short">${esc(j.short||j.description||'Условия и обязанности уточняются.')}</p>${j.sourceName||j.sourceUrl?`<p class="job-source">Источник: ${sourceRef(j)}</p>`:''}<div class="job-bottom"><div><div class="job-pay">${esc(j.pay||'Оплата по условиям работодателя')}</div><div class="job-location">${esc(j.city||'Беларусь')} · ${esc(j.schedule||'График уточняется')}</div></div><button class="button button-small button-outline" data-job="${esc(j.id)}" type="button">Подробнее</button></div></article>`).join('');
     $('#resultsCount').textContent=`${list.length} ${plural(list.length,['предложение','предложения','предложений'])}`;
     $('#emptyState').hidden=!!list.length;
     grid.hidden=!list.length;
@@ -286,9 +371,64 @@
       if(reset)reset.hidden=none;
     }
     renderRegionMap(list);
+    renderActiveFilters();
+  }
+  function activeFilterItems(){
+    const items=[];
+    const q=($('#jobSearch')?.value||'').trim();
+    if(q)items.push({key:'search',label:`Поиск: ${q}`});
+    const age=$('#ageFilter')?.value;
+    if(age)items.push({key:'age',label:`Возраст: ${age}`});
+    if(city?.value)items.push({key:'city',label:`Город: ${city.value}`});
+    if(category?.value)items.push({key:'category',label:`Направление: ${category.value}`});
+    if(selectedRegion){const r=(regionConfig.regions||{})[selectedRegion];items.push({key:'region',label:`Регион: ${r?.name||selectedRegion}`});}
+    return items;
+  }
+  function renderActiveFilters(){
+    const box=$('#activeFilters');if(!box)return;
+    const items=activeFilterItems();
+    box.innerHTML=items.map(x=>`<button aria-label="Убрать фильтр ${esc(x.label)}" class="active-filter-chip" data-clear-filter="${esc(x.key)}" type="button"><span>${esc(x.label)}</span><b aria-hidden="true">×</b></button>`).join('');
+    box.hidden=!items.length;
+    const count=$('#activeFilterCount');
+    if(count){count.textContent=String(items.length);count.hidden=!items.length;}
+    filterTrigger?.classList.toggle('has-active',items.length>0);
   }
   function plural(n,forms){const x=n%100,y=n%10;return forms[x>10&&x<20?2:y>1&&y<5?1:y===1?0:2];}
-  ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),renderJobs));
+  ['#applyFilters','#jobSearch','#cityFilter','#categoryFilter','#ageFilter'].forEach(sel=>$(sel)?.addEventListener(sel==='#applyFilters'?'click':(['#cityFilter','#categoryFilter'].includes(sel)?'change':'input'),()=>{renderJobs();if(sel==='#applyFilters')setFiltersOpen(false);}));
+  filterTrigger?.addEventListener('click',()=>setFiltersOpen(!document.body.classList.contains('filters-open')));
+  $('#filterSheetClose')?.addEventListener('click',()=>setFiltersOpen(false));
+  filterBackdrop?.addEventListener('click',()=>setFiltersOpen(false));
+  document.addEventListener('keydown',e=>{
+    if(!document.body.classList.contains('filters-open'))return;
+    if(e.key==='Escape'){setFiltersOpen(false);return;}
+    if(e.key!=='Tab')return;
+    const fields=$('#filterFields');if(!fields)return;
+    const items=[...fields.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled])')].filter(el=>el.offsetParent!==null);
+    if(!items.length)return;
+    const first=items[0],last=items[items.length-1];
+    if(!fields.contains(document.activeElement)){e.preventDefault();first.focus();}
+    else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
+  const desktopViewport=window.matchMedia('(min-width: 821px)');
+  const closeMobileLayers=()=>{
+    if(!desktopViewport.matches)return;
+    if(document.body.classList.contains('filters-open'))setFiltersOpen(false,{fromPop:true,noFocus:true});
+    closeMobileMenu();
+  };
+  desktopViewport.addEventListener?.('change',closeMobileLayers);
+  window.addEventListener('resize',closeMobileLayers,{passive:true});
+  regionMapToggle?.addEventListener('click',()=>setRegionMapOpen(!regionMapPanel?.classList.contains('is-open')));
+  $('#activeFilters')?.addEventListener('click',e=>{
+    const b=e.target.closest('[data-clear-filter]');if(!b)return;
+    const key=b.dataset.clearFilter;
+    if(key==='search'){const el=$('#jobSearch');if(el)el.value='';}
+    if(key==='age'){const el=$('#ageFilter');if(el)el.value='';}
+    if(key==='city'&&city)city.value='';
+    if(key==='category'&&category)category.value='';
+    if(key==='region'){selectedRegion='';fillFilters();}
+    renderJobs();
+  });
   $('#regionMapPanel')?.addEventListener('click',e=>{
     const button=e.target.closest?.('[data-region-filter]');
     if(button){selectRegion(button.dataset.regionFilter);return;}
@@ -314,11 +454,45 @@
   renderJobs();
 
   // Modal primitives and vacancy details.
-  function openModal(html, extra=''){modalContent.innerHTML=html;modal.querySelector('.job-modal').className='job-modal '+extra;modal.hidden=false;document.body.classList.add('modal-open');modal.querySelector('.modal-close')?.focus();}
-  function closeModal(){modal.hidden=true;document.body.classList.remove('modal-open');modalContent.innerHTML='';}
-  $('#modalClose')?.addEventListener('click',closeModal);
+  let modalLastFocus=null, modalHistoryPushed=false;
+  function modalFocusable(){
+    return [...modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);
+  }
+  function openModal(html, extra='', title=''){
+    modalLastFocus=document.activeElement;
+    modalContent.innerHTML=html;
+    modal.querySelector('.job-modal').className='job-modal '+extra;
+    const topbarTitle=$('#modalTopbarTitle');
+    if(topbarTitle){const kicker=modalContent.querySelector('.modal-kicker');topbarTitle.textContent=title||(kicker?kicker.textContent.trim():'Просмотр');}
+    modal.hidden=false;document.body.classList.add('modal-open');
+    if(!modalHistoryPushed&&window.matchMedia('(max-width: 820px)').matches){try{history.pushState({...history.state,prostartModal:true},'');modalHistoryPushed=true;}catch(_){}}
+    modal.querySelector('.modal-close')?.focus({preventScroll:true});
+  }
+  function closeModal(fromPop=false){
+    if(!modal||modal.hidden)return;
+    modal.hidden=true;document.body.classList.remove('modal-open');modalContent.innerHTML='';
+    if(modalHistoryPushed&&!fromPop){modalHistoryPushed=false;try{history.back();}catch(_){}}
+    else modalHistoryPushed=false;
+    if(modalLastFocus&&typeof modalLastFocus.focus==='function')modalLastFocus.focus({preventScroll:true});
+    modalLastFocus=null;
+  }
+  $('#modalClose')?.addEventListener('click',()=>closeModal());
   modal?.addEventListener('click',e=>{if(e.target===modal)closeModal();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal&&!modal.hidden)closeModal();});
+  window.addEventListener('popstate',()=>{
+    if(modal&&!modal.hidden&&modalHistoryPushed){modalHistoryPushed=false;closeModal(true);return;}
+    if(document.body.classList.contains('filters-open')&&filterHistoryPushed){filterHistoryPushed=false;setFiltersOpen(false,{fromPop:true});}
+  });
+  document.addEventListener('keydown',e=>{
+    if(!modal||modal.hidden)return;
+    if(e.key==='Escape'){closeModal();return;}
+    if(e.key==='Tab'){
+      const items=modalFocusable();if(!items.length)return;
+      const first=items[0],last=items[items.length-1];
+      if(!modal.contains(document.activeElement)){e.preventDefault();first.focus();}
+      else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  });
   function getApplications(){try{return JSON.parse(localStorage.getItem('prostartApplications')||'[]')}catch{return[]}}
   function saveApplication(item){const a=getApplications();if(!a.some(x=>x.id===item.id)){a.unshift({...item,date:new Date().toLocaleDateString('ru-RU')});localStorage.setItem('prostartApplications',JSON.stringify(a));}updateCount();}
   function updateCount(){const n=getApplications().length;$('#appsCount').textContent=n;}
@@ -334,7 +508,7 @@
     const gszNote=/^https:\/\/gsz\.gov\.by\//.test(j.gszUrl||'')?`<p><a href="${esc(j.gszUrl)}" target="_blank" rel="noopener noreferrer">Запись в банке вакансий ГСЗ ↗</a></p>`:'';
     let tail='';
     if(status!=='open'){
-      tail=`<div class="modal-actions">${external!=='#'?`<a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a>`:''}<span class="modal-note">${closedText}</span></div>`;
+      tail=`<p class="modal-note modal-actions-note">${closedText}</p>${external!=='#'?`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Открыть на ${esc(j.sourceName||'сайте источника')} <span>↗</span></a></div>`:''}`;
     }else if(internal){
       tail=`<form class="response-form" id="responseForm" data-vacancy="${esc(j.id)}">
         <h3>Откликнуться на вакансию</h3>
@@ -348,11 +522,11 @@
       </form><p class="response-status" hidden="" id="responseStatus" role="status"></p>${botUrl?`<p class="modal-note modal-bot-note">Удобнее в Telegram? <a href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота ПРОСТАРТ ↗</a> — бот по шагам спросит имя и сообщение (а @username возьмёт из профиля Telegram) и передаст отклик организации.</p>`:''}`;
     }else if(external!=='#'){
       const sourceLabel=esc(j.sourceName||'сайте источника');
-      tail=`<div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${sourceLabel} <span>↗</span></a>${botUrl?`<a class="button button-outline" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button><span class="modal-note">${botUrl?`Внешняя вакансия: через бота ПРОСТАРТ отклик сохранится у нас, уйдёт работодателю${j.contactEmail?` на email ${esc(j.contactEmail)}`:''} и куратору — он проконтролирует передачу. `:''}Кнопка «Откликнуться на ${sourceLabel}» открывает вакансию на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</span></div>`;
+      tail=`<p class="modal-note modal-actions-note">${botUrl?`Внешняя вакансия: через бота ПРОСТАРТ отклик сохранится у нас, уйдёт работодателю${j.contactEmail?` на email ${esc(j.contactEmail)}`:''} и куратору — он проконтролирует передачу. `:''}Кнопка «Откликнуться на ${sourceLabel}» открывает вакансию на сайте источника — отклик подаётся там. «Сохранить» просто добавит карточку в «Мои отклики» на этом устройстве.</p><div class="modal-actions"><a class="button button-primary" href="${esc(external)}" target="_blank" rel="noopener noreferrer">Откликнуться на ${sourceLabel} <span>↗</span></a>${botUrl?`<a class="button button-outline" href="${esc(botUrl)}" target="_blank" rel="noopener noreferrer">Откликнуться через бота <span>↗</span></a>`:''}<button class="button button-outline" id="saveJob" type="button">Сохранить</button></div>`;
     }else{
-      tail=`<div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button><span class="modal-note">Условия и возможность трудоустройства уточняются у работодателя.</span></div>`;
+      tail=`<p class="modal-note modal-actions-note">Условия и возможность трудоустройства уточняются у работодателя.</p><div class="modal-actions"><button class="button button-primary" id="applyJob" type="button">Откликнуться <span>→</span></button></div>`;
     }
-    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p>${reqs.length?`<h3>Что важно для участия</h3><ul>${reqs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${gszNote}${sourceNote}${closedNote}${tail}`, 'vacancy-modal');
+    openModal(`<button class="ask-ai ask-ai-corner" data-ask-ai="${esc(j.title)}" data-ai-cat="${esc(j.category||'')}" type="button">✨ Спросить у ИИ</button><div class="modal-kicker">${esc(j.category||'Вакансия')}</div><h2 id="modalTitle">${esc(j.title)}</h2><p class="modal-subtitle">${esc(j.employer)}</p><div class="modal-facts"><div><small>ГОРОД</small><b>${esc(j.city)}</b></div><div><small>ОПЛАТА</small><b>${esc(j.pay)}</b></div><div><small>ГРАФИК</small><b>${esc(j.schedule)}</b></div><div><small>ВОЗРАСТ</small><b>${esc(j.ageLabel||'Уточняется у работодателя')}</b></div></div><div class="ai-answer" hidden></div><h3>О предложении</h3><p>${esc(j.description||j.short)}</p>${reqs.length?`<h3>Что важно для участия</h3><ul>${reqs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${gszNote}${sourceNote}${closedNote}${tail}`, 'vacancy-modal', j.category||'Вакансия');
     const save=()=>{saveApplication({id:j.id,title:j.title,employer:j.employer,city:j.city});closeModal();toast(j.sourceUrl?'Вакансия сохранена в «Мои отклики»':'Вакансия добавлена в «Мои отклики»');};
     $('#applyJob')?.addEventListener('click',save);
     $('#saveJob')?.addEventListener('click',save);
@@ -377,7 +551,7 @@
       }finally{if(btn)btn.disabled=false;}
     });
   }
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(b)openJob(b.dataset.job);});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-job]');if(!b||e.target.closest('a'))return;openJob(b.dataset.job);});
   // Статус сохранённого отклика: вакансия ещё открыта, закрыта или уже удалена из каталога.
   function applicationStatus(id){
     const j=allJobs.find(x=>x.id===id)||detachmentJobs.find(x=>x.id===id);
@@ -413,10 +587,10 @@
   if(profileGrid) profileGrid.innerHTML=profiles.map(p=>`<button class="detachment-card accent-${esc(p.accent||'green')}" data-profile="${esc(p.id)}" data-count="${esc(p.count)}" type="button"><span class="detachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[p.icon]||icons.users}</svg></span><span class="detachment-copy"><b>${esc(p.title)}</b><span>${esc(p.subtitle||'')}</span><small>${esc(p.description||'')}</small><span class="small-link">Смотреть вакансии <b>→</b></span></span></button>`).join('');
   function openProfile(id){const p=profiles.find(x=>x.id===id);if(!p)return;const list=detachmentJobs.filter(v=>v.profile===id);
     const cards=list.length?list.map(v=>`<article class="det-vacancy"><div class="det-vacancy-top"><span>СТУДЕНЧЕСКИЙ ОТРЯД · 2026</span><span>${esc(v.places||'')} мест</span><button class="ask-ai" data-ask-ai="${esc(v.work)}" data-ai-cat="Студенческие отряды" type="button">✨ Спросить у ИИ</button></div><h3>${esc(v.work)}</h3><div class="ai-answer" hidden></div><p class="det-vacancy-org">${esc(v.organization)}</p><div class="det-vacancy-facts"><div><small>МИНИМАЛЬНЫЙ ВОЗРАСТ</small><b>${esc(v.minimumAge||'Уточняется организацией')}</b></div><div><small>СРОК РАБОТЫ</small><b>${esc(v.duration||v.period||'Уточняется организацией')}</b></div></div><div class="det-vacancy-footer"><span>Период: ${esc(v.period||'уточняется')}</span><button class="button button-primary" data-det-apply="${esc(v.id)}" type="button">Откликнуться <span>→</span></button></div></article>`).join(''):`<div class="profile-empty"><div class="empty-mark">✦</div><h3>Набор по этому направлению пока не опубликован</h3><p>Следи за обновлениями штаба БРСМ и колледжа.</p></div>`;
-    openModal(`<div class="profile-modal-head"><span class="profile-modal-icon"><svg viewBox="0 0 24 24">${icons[p.icon]||icons.users}</svg></span><div><div class="modal-kicker">НАПРАВЛЕНИЕ ${esc(p.count||'')}</div><h2 id="modalTitle">${esc(p.title)}</h2><p>${esc(p.description||'')}</p></div></div><div class="profile-modal-toolbar"><b>Вакансии направления</b><span>${list.length} ${plural(list.length,['предложение','предложения','предложений'])}</span></div><div class="det-vacancy-list">${cards}</div><p class="profile-source-note">Перечень рабочих мест сформирован по документу Гомельского горисполкома на 2026 год. Возрастной допуск и точную продолжительность смены необходимо подтвердить у принимающей организации.</p>`, 'detachment-modal');
+    openModal(`<div class="profile-modal-head"><span class="profile-modal-icon"><svg viewBox="0 0 24 24">${icons[p.icon]||icons.users}</svg></span><div><div class="modal-kicker">НАПРАВЛЕНИЕ ${esc(p.count||'')}</div><h2 id="modalTitle">${esc(p.title)}</h2><p>${esc(p.description||'')}</p></div></div><div class="profile-modal-toolbar"><b>Вакансии направления</b><span>${list.length} ${plural(list.length,['предложение','предложения','предложений'])}</span></div><div class="det-vacancy-list">${cards}</div><p class="profile-source-note">Перечень рабочих мест сформирован по документу Гомельского горисполкома на 2026 год. Возрастной допуск и точную продолжительность смены необходимо подтвердить у принимающей организации.</p>`, 'detachment-modal', p.title);
   }
   profileGrid?.addEventListener('click',e=>{const b=e.target.closest('[data-profile]');if(b)openProfile(b.dataset.profile);});
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-det-apply]');if(!b)return;const v=detachmentJobs.find(x=>x.id===b.dataset.detApply);if(!v)return;openModal(`<div class="modal-kicker">ОТКЛИК НА ВАКАНСИЮ</div><h2 id="modalTitle">${esc(v.work)}</h2><p class="modal-subtitle">${esc(v.organization)}</p><p>Чтобы подать заявку, обратись к ответственному за студенческие отряды в своём учреждении образования. Здесь можно сохранить интерес к вакансии.</p><div class="modal-actions"><button class="button button-primary" id="saveDetApplication" type="button">Сохранить отклик <span>→</span></button></div>`, 'vacancy-modal');$('#saveDetApplication').addEventListener('click',()=>{saveApplication({id:v.id,title:v.work,employer:v.organization,city:'Гомель'});closeModal();toast('Интерес к вакансии сохранён');});});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-det-apply]');if(!b)return;const v=detachmentJobs.find(x=>x.id===b.dataset.detApply);if(!v)return;openModal(`<div class="modal-kicker">ОТКЛИК НА ВАКАНСИЮ</div><h2 id="modalTitle">${esc(v.work)}</h2><p class="modal-subtitle">${esc(v.organization)}</p><p>Чтобы подать заявку, обратись к ответственному за студенческие отряды в своём учреждении образования. Здесь можно сохранить интерес к вакансии.</p><div class="modal-actions"><button class="button button-primary" id="saveDetApplication" type="button">Сохранить отклик <span>→</span></button></div>`, 'vacancy-modal', 'Отклик');$('#saveDetApplication').addEventListener('click',()=>{saveApplication({id:v.id,title:v.work,employer:v.organization,city:'Гомель'});closeModal();toast('Интерес к вакансии сохранён');});});
 
   // Activity photo gallery. Add each new photo with its squad, institution and city caption.
   // Фотогалерея: данные приходят с сервера (api/public); без сервера показывается data/seed-content.js.

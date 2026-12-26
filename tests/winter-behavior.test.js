@@ -46,15 +46,18 @@ assert.match(css, /html\[data-a11y="1"\][^{]*:focus-visible[^{]*\{[^}]*outline:\
 assert.match(css, /html\[data-a11y="1"\][^{]*\.source-note[^{]*\{[^}]*font-size:\s*16px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*\.campaign-body[^{]*\{[^}]*overflow-wrap:\s*anywhere/s);
 assert.match(css, /\.header-inner\s*\{[^}]*width:\s*min\(1320px/s, 'Шапка должна иметь достаточную ширину для действий');
-assert.match(css, /@media \(max-width: 1400px\)[\s\S]*?\.primary-nav\.open\s*\{[^}]*display:\s*grid/s, 'На узком ноутбуке навигация должна сворачиваться');
+assert.match(css, /\.primary-nav\.open\s*\{[^}]*display:\s*flex/s, 'На телефоне навигация открывается полноэкранной шторкой');
+assert.match(css, /@media \(min-width: 1400px\)[\s\S]*?html:not\(\[data-a11y="1"\]\) \.primary-nav\s*\{[^}]*position:\s*static/s, 'На десктопе навигация встроена в шапку');
 
 assert.match(css, /html\[data-a11y="1"\] \.mobile-menu-button\s*\{[^}]*display:\s*flex/s, 'В версии для слабовидящих меню должно сворачиваться');
 assert.match(css, /html\[data-a11y="1"\] \.primary-nav\s*\{[^}]*display:\s*none/s, 'Крупная навигация не должна вызывать overflow');
-assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.winter-decoration-one\s*\{ left: 14px; \}/, 'Левая снежинка не должна выходить за мобильный экран');
+assert.match(css, /\.winter-decoration-one\s*\{\s*left:\s*14px;\s*\}/, 'Левая снежинка не должна выходить за мобильный экран');
 assert.match(css, /\.winter-decoration-two\s*\{ right: 14px; \}/, 'Правая снежинка не должна вызывать мобильный overflow');
-assert.match(css, /@media \(max-width: 560px\)\s*\{\s*\.site-header\s*\{[^}]*top:\s*0;[^}]*\}\s*\.header-inner\s*\{[^}]*flex-wrap:\s*wrap/s, 'На телефоне шапка переносится в две строки и не оставляет зазор сверху');
+assert.match(css, /\.header-inner\s*\{[^}]*min-height:\s*58px;[^}]*height:\s*58px;[^}]*flex-wrap:\s*nowrap/s, 'На телефоне шапка компактная в одну строку');
+assert.match(css, /\.site-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top\)/s, 'Шапка учитывает безопасную зону сверху');
 assert.doesNotMatch(css, /\.snow-toggle\s*\{[^}]*position:\s*fixed/, 'Кнопка эффектов не должна «уезжать» под backdrop-filter шапки');
-assert.match(css, /\.header-actions\s*\{[^}]*order:\s*3;[^}]*flex:\s*0 0 100%/s, 'Кнопки инструментов на телефоне занимают отдельную строку');
+assert.match(css, /\.header-actions\s*>\s*:not\(\.my-apps-link\)\s*\{\s*display:\s*none;\s*\}/, 'На телефоне второстепенные кнопки уходят в меню');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /class="nav-tools"/, 'Инструменты доступны в мобильном меню');
 assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8'), /\.site-header\s*\{\s*top:\s*37px;\s*\}/, 'У шапки не должно быть отступа 37px под удалённую демо-плашку');
 
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');

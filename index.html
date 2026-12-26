@@ -3,7 +3,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f7f7f2" name="theme-color"/>
 <link href="assets/favicon.ico" rel="icon" sizes="any"/>
 <link href="assets/favicon.svg" rel="icon" type="image/svg+xml"/>
@@ -30,8 +30,8 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Onest:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="styles.css?v=20261226b" rel="stylesheet"/>
-<link href="winter.css?v=20261226a" rel="stylesheet"/>
+<link href="styles.css?v=20261226d" rel="stylesheet"/>
+<link href="winter.css?v=20261226d" rel="stylesheet"/>
 <script defer="" src="data/jobs.js"></script>
 <script defer="" src="data/vacancies.js"></script>
 <script defer="" src="data/detachment-vacancies.js"></script>
@@ -41,7 +41,7 @@
 <script defer="" src="data/news.js"></script>
 <script defer="" src="data/hero-slides.js"></script>
 <script defer="" src="data/belarus-regions.js"></script>
-<script defer="" src="app.js?v=20261226b"></script>
+<script defer="" src="app.js?v=20261226d"></script>
 <script defer="" src="winter.js"></script>
 <script defer="" src="motion.js?v=20261226a"></script>
 </head>
@@ -84,7 +84,13 @@
 </div>
 <button class="nav-link" data-nav="documents" type="button">Нормативная база</button>
 <button class="nav-link" data-nav="parents" type="button">Родителям</button>
-<button class="nav-link" data-nav="submit" type="button">Организациям</button></nav>
+<button class="nav-link" data-nav="submit" type="button">Организациям</button>
+<div aria-label="Настройки интерфейса" class="nav-tools">
+<button aria-label="Переключить язык интерфейса" class="nav-tool" data-tool-proxy="langToggle" type="button"><span>Язык</span><b data-tool-state="lang">БЕЛ</b></button>
+<button aria-label="Выключить снег и эффекты" aria-pressed="true" class="nav-tool" data-tool-proxy="snowToggle" type="button"><span>Снег и эффекты</span><b data-tool-state="snow">Вкл</b></button>
+<button aria-label="Версия для слабовидящих" aria-pressed="false" class="nav-tool" data-tool-proxy="a11yToggle" type="button"><span>Для слабовидящих</span><b data-tool-state="a11y">Выкл</b></button>
+<button aria-label="Включить тёмную тему" aria-pressed="false" class="nav-tool" data-tool-proxy="themeToggle" type="button"><span>Тёмная тема</span><b data-tool-state="theme">Выкл</b></button>
+</div></nav>
 <div class="header-actions">
 <button aria-label="Переключить язык интерфейса" class="lang-toggle" id="langToggle" title="РУ / БЕЛ" type="button">БЕЛ</button>
 <button aria-label="Выключить снег и эффекты" aria-pressed="true" class="snow-toggle" id="snowToggle" title="Выключить снег и эффекты" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4 1-1-4M20 13l-4-1 1 4M7 17l1-4-4 1M17 7l-1 4 4-1"/></svg><span>Эффекты</span></button>
@@ -131,16 +137,22 @@
 <div class="section-heading finder-heading">
 <div><div class="eyebrow"><span class="eyebrow-line"></span> ПОДБОРКА ВОЗМОЖНОСТЕЙ</div><h2 id="finderTitle">Найди подходящую вакансию</h2></div>
 </div>
-<div class="filter-panel">
+<div class="filter-panel" id="filterPanel">
 <label class="filter-field search-field"><span class="field-label">Поиск</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><input aria-label="Поиск по вакансиям" id="jobSearch" maxlength="60" placeholder="Название, организация или город" type="search"/></span></label>
+<button aria-controls="filterFields" aria-expanded="false" class="mobile-filter-trigger" id="mobileFilterTrigger" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M10 14v6"></path></svg><span>Фильтры</span><b class="filter-count" hidden="" id="activeFilterCount">0</b></button>
+<div class="filter-fields" id="filterFields">
+<div class="filter-sheet-head"><div><small>ПОДБОРКА ВАКАНСИЙ</small><strong>Фильтры</strong></div><button aria-label="Закрыть фильтры" class="filter-sheet-close" id="filterSheetClose" type="button">×</button></div>
 <label class="filter-field age-field"><span class="field-label">Твой возраст</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="12" cy="8" r="3.2"></circle><path d="M5.5 20v-1.2a6.5 6.5 0 0 1 13 0V20Z"></path></svg><input aria-label="Укажи возраст" id="ageFilter" inputmode="numeric" max="99" min="1" placeholder="Например, 16" type="number"/></span></label>
-<label class="filter-field"><span class="field-label">Город</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M19 10.2c0 5.1-7 10.3-7 10.3S5 15.3 5 10.2a7 7 0 1 1 14 0Z"></path><circle cx="12" cy="10" r="2.3"></circle></svg><select id="cityFilter"><option value="">Все города</option></select></span></label>
-<label class="filter-field"><span class="field-label">Направление</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 19.5V5m0 14.5h16M7 16l4-5 3 2 5-7"></path></svg><select id="categoryFilter"><option value="">Все направления</option></select></span></label>
+<label class="filter-field city-field"><span class="field-label">Город</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M19 10.2c0 5.1-7 10.3-7 10.3S5 15.3 5 10.2a7 7 0 1 1 14 0Z"></path><circle cx="12" cy="10" r="2.3"></circle></svg><select id="cityFilter"><option value="">Все города</option></select></span></label>
+<label class="filter-field category-field"><span class="field-label">Направление</span><span class="input-with-icon"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 19.5V5m0 14.5h16M7 16l4-5 3 2 5-7"></path></svg><select id="categoryFilter"><option value="">Все направления</option></select></span></label>
 <button class="filter-submit" id="applyFilters" type="button">Показать <span aria-hidden="true">→</span></button>
 </div>
+</div>
+<div aria-live="polite" class="active-filters" id="activeFilters"></div>
 <div class="filter-bottom"><button class="reset-filters" id="resetFilters" type="button">Сбросить фильтры <span aria-hidden="true">↺</span></button></div>
 <section aria-labelledby="regionMapTitle" class="region-map-panel" id="regionMapPanel">
-<div class="region-map-head"><div><div class="eyebrow"><span class="eyebrow-line"></span> БЕЛАРУСЬ НА КАРТЕ</div><h3 id="regionMapTitle">Выбери регион</h3></div><p>Нажми на область или Минск — покажем вакансии этого региона.</p></div>
+<div class="region-map-head"><div><div class="eyebrow"><span class="eyebrow-line"></span> БЕЛАРУСЬ НА КАРТЕ</div><h3 id="regionMapTitle">Выбери регион</h3></div><button aria-controls="regionMapBody" aria-expanded="false" class="region-map-toggle" id="regionMapToggle" type="button"><span id="regionMapToggleText">Вся Беларусь</span><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></button><p>Нажми на область или Минск — покажем вакансии этого региона.</p></div>
+<div class="region-map-body" id="regionMapBody">
 <div class="region-map-layout">
 <div aria-hidden="true" class="region-map-canvas"><svg focusable="false" id="belarusRegionMap" role="presentation" viewBox="0 0 640 560"></svg></div>
 <div class="region-map-side">
@@ -150,6 +162,7 @@
 </div>
 </div>
 <div class="region-map-foot"><span aria-hidden="true" class="region-map-legend"><i></i><i></i><i></i><i></i> цвет области — число вакансий</span><a href="https://www.geoboundaries.org/" rel="noopener noreferrer" target="_blank">Контуры: geoBoundaries (CC BY 3.0) ↗</a></div>
+</div>
 </section>
 <section aria-labelledby="stateSourceTitle" class="state-source-panel">
 <div class="state-source-emblem"><span aria-hidden="true" class="source-stripe"></span><img alt="Флаг Республики Беларусь" src="assets/belarus-flag.webp"/></div>
@@ -397,10 +410,14 @@
 <div class="footer-source-links"><span>Полезные официальные источники:</span><a href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Государственный банк вакансий ↗</a><a href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Временная занятость молодёжи ↗</a><a href="https://minskbrsm.by/direction-info/2" rel="noopener noreferrer" target="_blank">Трудоустройство молодёжи · Минск БРСМ ↗</a><a data-nav="submit" href="#submit">Предложить возможность</a></div>
 <div class="footer-bottom"><span>© ПРОСТАРТ</span><span>Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.</span></div>
 </footer>
+<div class="sheet-backdrop" hidden="" id="filterBackdrop"></div>
 </main>
 <div class="modal-backdrop" hidden="" id="modalBackdrop">
 <section aria-labelledby="modalTitle" aria-modal="true" class="job-modal" role="dialog">
-<button aria-label="Закрыть окно" class="modal-close" id="modalClose" type="button">×</button>
+<div class="modal-topbar">
+<button aria-label="Закрыть окно" class="modal-close" id="modalClose" type="button"><span aria-hidden="true" class="modal-close-icon">←</span><span class="modal-close-text">Назад</span><span aria-hidden="true" class="modal-close-x">×</span></button>
+<span class="modal-topbar-title" id="modalTopbarTitle"></span>
+</div>
 <div id="modalContent"></div>
 </section>
 </div>

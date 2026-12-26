@@ -11,5 +11,8 @@ assert.match(css,/\.home-intro h1\s*\{[^}]*font-size:\s*clamp\(42px, 4\.25vw, 58
 assert.match(css,/text-wrap:\s*balance;/,'Заголовки должны получать сбалансированные переносы');
 assert.match(css,/body::before\s*\{[^}]*opacity:\s*\.52;/s,'Зимний фон должен быть смягчён');
 assert.match(css,/--muted:\s*#4e5d53;/,'Вторичный текст должен быть темнее');
-assert.match(css,/@media \(max-width: 560px\)[\s\S]*?\.home-intro h1\s*\{[^}]*clamp\(29px, 8\.7vw, 38px\)/s);
+assert.match(css,/\.home-intro h1\s*\{[^}]*font-size:\s*clamp\(30px, 9vw, 42px\)/s,'На телефоне H1 масштабируется через clamp');
+assert.match(css,/\.job-modal\s*\{[^}]*height:\s*100dvh/s,'Окно вакансии на телефоне полноэкранное');
+assert.match(css,/body\.filters-open \.filter-fields\s*\{[^}]*position:\s*fixed/s,'Фильтры открываются мобильной шторкой');
+assert.match(css,/@media \(min-width: 1400px\)/s,'Десктопная навигация возвращается через min-width');
 console.log('PASS: компактный H1, переносы и контрастные поверхности');
