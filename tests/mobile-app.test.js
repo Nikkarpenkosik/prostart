@@ -99,7 +99,8 @@ for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
   assert.ok(exists(`mobile/android/app/src/main/res/mipmap-${density}/ic_launcher.png`), `Нет иконки Android mipmap-${density}`);
 }
 const launchBg = read('mobile/android/app/src/main/res/drawable/launch_background.xml');
-assert.ok(launchBg.includes('@mipmap/ic_launcher'), 'На заставке Android должна быть иконка приложения');
+assert.ok(launchBg.includes('@drawable/launch_icon'), 'На заставке Android должна быть фирменная эмблема приложения');
+assert.ok(exists('mobile/android/app/src/main/res/drawable-nodpi/launch_icon.png'), 'Нет растровой эмблемы заставки Android');
 assert.ok(!exists('mobile/android/local.properties'), 'local.properties не должен попадать в репозиторий');
 
 // --- iOS ---
