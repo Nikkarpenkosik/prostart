@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'about_screen.dart';
@@ -32,7 +33,7 @@ class MoreScreen extends StatelessWidget {
         edgeOffset: 8,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: context.pagePadding(top: 8, bottom: 28, maxWidth: 1000),
           children: <Widget>[
             Row(
               children: <Widget>[
@@ -40,7 +41,7 @@ class MoreScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('Ещё', style: AppText.h1Small(p)),
+                      Text('Ещё', style: AppText.h1Small(p).copyWith(fontSize: context.fluidSize(26, 34))),
                       const SizedBox(height: 3),
                       Text('Разделы сайта, настройки и данные', style: AppText.small(p).copyWith(fontSize: 13)),
                     ],

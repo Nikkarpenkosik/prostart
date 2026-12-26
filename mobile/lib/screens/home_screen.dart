@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/common.dart';
@@ -37,12 +38,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openFeedEntry(NewsFeedEntry entry) {
     if (entry.kind == NewsKind.news) {
-      openHttp(context, entry.url, errorMessage: 'Не удалось открыть публикацию');
+      openHttp(
+        context,
+        entry.url,
+        errorMessage: 'Не удалось открыть публикацию',
+      );
       return;
     }
     switch (entry.route) {
       case 'activity':
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ActivityScreen()));
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const ActivityScreen()));
       default:
         // Актуальный набор волонтёров живёт на вкладке «Волонтёры».
         AppScope.read(context).setTabIndex(3);
@@ -52,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final side = context.pageSide;
+    final topGap = context.fluidSize(14, 20);
     return SafeArea(
       bottom: false,
       child: Column(
@@ -67,33 +76,42 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: <Widget>[
                   if (state.syncError != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                      padding: EdgeInsets.fromLTRB(side, 12, side, 0),
                       child: NoticeBanner(
                         title: 'Нет связи с сайтом',
-                        text: '${state.syncError} Показаны сохранённые данные. Потяни список вниз, чтобы обновить.',
+                        text:
+                            '${state.syncError} Показаны сохранённые данные. Потяни список вниз, чтобы обновить.',
                         tone: NoticeTone.warning,
                         icon: Icons.cloud_off_rounded,
                       ),
                     ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                    padding: EdgeInsets.fromLTRB(side, topGap, side, 0),
                     child: _HeroIntro(gallery: state.gallery),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(14, 16, 14, 0),
-                    child: _BelarusRibbon(),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(side, topGap, side, 0),
+                    child: const _BelarusRibbon(),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 20, 14, 0),
-                    child: _SearchCard(controller: _searchController, onSubmit: _submitSearch),
+                    padding: EdgeInsets.fromLTRB(
+                      side,
+                      context.fluidSize(16, 22),
+                      side,
+                      0,
+                    ),
+                    child: _SearchCard(
+                      controller: _searchController,
+                      onSubmit: _submitSearch,
+                    ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                    padding: EdgeInsets.fromLTRB(side, 12, side, 0),
                     child: _StatsStrip(state: state),
                   ),
                   const SizedBox(height: 26),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: EdgeInsets.symmetric(horizontal: side),
                     child: SectionHeader(
                       eyebrow: 'Направления',
                       title: 'Кем можно поработать в отряде',
@@ -108,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _DirectionsPreview(profiles: state.profiles),
                   const SizedBox(height: 26),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: EdgeInsets.symmetric(horizontal: side),
                     child: NewsFeedSection(
                       entries: state.newsFeed,
                       onOpen: _openFeedEntry,
@@ -116,13 +134,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                    padding: EdgeInsets.fromLTRB(side, 16, side, 0),
                     child: _SafetyBand(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RightsScreen())),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RightsScreen(),
+                        ),
+                      ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 28, 14, 0),
+                    padding: EdgeInsets.fromLTRB(side, 28, side, 0),
                     child: _HomeFooter(state: state),
                   ),
                 ],
@@ -147,14 +169,30 @@ class _HeroIntro extends StatelessWidget {
     final p = context.palette;
     final isDark = p.brightness == Brightness.dark;
     final accent = isDark ? p.accent : p.primary;
-    final titleStyle = AppText.h1(p).copyWith(fontSize: 34, height: 1.05, letterSpacing: -1.5);
+    final width = context.layoutWidth;
+    final titleSize = AppLayout.fluid(width, 28, 46);
+    final bodySize = AppLayout.fluid(width, 14, 16.5);
+    final pad = AppLayout.fluid(width, 16, 30);
+    final titleStyle = AppText.h1(p).copyWith(
+      fontSize: titleSize,
+      height: 1.05,
+      letterSpacing: width < 360 ? -0.9 : -1.5,
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
+      padding: EdgeInsets.fromLTRB(pad, pad + 6, pad, pad),
       decoration: BoxDecoration(
         color: p.surface.withValues(alpha: 0.98),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.primary.withValues(alpha: isDark ? 0.42 : 0.32)),
-        boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 44, offset: const Offset(0, 16))],
+        border: Border.all(
+          color: p.primary.withValues(alpha: isDark ? 0.42 : 0.32),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 44,
+            offset: const Offset(0, 16),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,15 +202,22 @@ class _HeroIntro extends StatelessWidget {
           Text.rich(
             TextSpan(
               children: <InlineSpan>[
-                TextSpan(text: 'Первая работа.\n', style: titleStyle.copyWith(color: p.ink)),
-                TextSpan(text: 'С уверенностью.', style: titleStyle.copyWith(color: p.red)),
+                TextSpan(
+                  text: 'Первая работа.\n',
+                  style: titleStyle.copyWith(color: p.ink),
+                ),
+                TextSpan(
+                  text: 'С уверенностью.',
+                  style: titleStyle.copyWith(color: p.red),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 14),
           Text(
             'Подработка, первый опыт и новые навыки — в одном месте. Начни с того, что тебе интересно.',
-            style: AppText.bodyText(p).copyWith(fontSize: 15, height: 1.65, color: p.inkSoft),
+            style: AppText.bodyText(p)
+                .copyWith(fontSize: bodySize, height: 1.6, color: p.inkSoft),
           ),
           const SizedBox(height: 14),
           Row(
@@ -181,9 +226,17 @@ class _HeroIntro extends StatelessWidget {
               Container(
                 width: 27,
                 height: 27,
-                decoration: BoxDecoration(color: const Color(0xFF238D50).withValues(alpha: isDark ? 0.22 : 0.1), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF238D50)
+                      .withValues(alpha: isDark ? 0.22 : 0.1),
+                  shape: BoxShape.circle,
+                ),
                 alignment: Alignment.center,
-                child: Icon(Icons.verified_user_outlined, size: 15, color: accent),
+                child: Icon(
+                  Icons.verified_user_outlined,
+                  size: 15,
+                  color: accent,
+                ),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -191,7 +244,12 @@ class _HeroIntro extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(
                     'Изучай условия и задавай вопросы до отклика',
-                    style: AppText.label(p).copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: p.inkSoft, height: 1.4),
+                    style: AppText.label(p).copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: p.inkSoft,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ),
@@ -250,9 +308,18 @@ class _HeroCarouselState extends State<_HeroCarousel> {
   }
 
   void _next() {
-    if (!mounted || _paused || widget.items.length < 2 || !_controller.hasClients) return;
+    if (!mounted ||
+        _paused ||
+        widget.items.length < 2 ||
+        !_controller.hasClients) {
+      return;
+    }
     final next = (_index + 1) % widget.items.length;
-    _controller.animateToPage(next, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
+    _controller.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _previous() {
@@ -267,7 +334,11 @@ class _HeroCarouselState extends State<_HeroCarousel> {
   }
 
   void _animateTo(int index) {
-    _controller.animateToPage(index, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    _controller.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _onPageChanged(int index) {
@@ -282,7 +353,11 @@ class _HeroCarouselState extends State<_HeroCarousel> {
       const step = 25.0;
       final max = _dotsController.position.maxScrollExtent;
       final target = (index * step - 48).clamp(0.0, max);
-      _dotsController.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+      _dotsController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -292,7 +367,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
     if (items.isEmpty) return const SizedBox.shrink();
     final safeIndex = _index >= items.length ? 0 : _index;
     return SizedBox(
-      height: 280,
+      height: context.fluidSize(220, 330),
       child: ClipRRect(
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(8),
@@ -314,7 +389,8 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                   children: <Widget>[
                     RemoteImage(
                       url: item.image,
-                      semanticLabel: '${item.kind} ${item.name}, ${item.school}',
+                      semanticLabel:
+                          '${item.kind} ${item.name}, ${item.school}',
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -333,13 +409,16 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                     Positioned(
                       left: 10,
                       right: 10,
-                      bottom: 56,
+                      bottom: 64,
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF14231B).withValues(alpha: 0.88),
+                          color: const Color(0xFF14231B)
+                              .withValues(alpha: 0.88),
                           borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.55),
+                          ),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -359,7 +438,10 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              [item.school, item.city].where((part) => part.isNotEmpty).join(' · '),
+                              [
+                                item.school,
+                                item.city,
+                              ].where((part) => part.isNotEmpty).join(' · '),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -380,12 +462,16 @@ class _HeroCarouselState extends State<_HeroCarousel> {
             ),
             if (items.length > 1)
               Positioned(
-                left: 10,
-                right: 10,
-                bottom: 10,
+                left: 8,
+                right: 8,
+                bottom: 8,
                 child: Row(
                   children: <Widget>[
-                    _HeroControlButton(label: '←', tooltip: 'Предыдущая фотография', onTap: _previous),
+                    _HeroControlButton(
+                      label: '←',
+                      tooltip: 'Предыдущая фотография',
+                      onTap: _previous,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Center(
@@ -397,8 +483,14 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                             children: <Widget>[
                               for (var i = 0; i < items.length; i++)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                                  child: _HeroDot(number: i + 1, active: i == safeIndex, onTap: () => _goTo(i)),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 1.5,
+                                  ),
+                                  child: _HeroDot(
+                                    number: i + 1,
+                                    active: i == safeIndex,
+                                    onTap: () => _goTo(i),
+                                  ),
                                 ),
                             ],
                           ),
@@ -406,13 +498,19 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    _HeroControlButton(label: '→', tooltip: 'Следующая фотография', onTap: _next),
+                    _HeroControlButton(
+                      label: '→',
+                      tooltip: 'Следующая фотография',
+                      onTap: _next,
+                    ),
                     const SizedBox(width: 4),
                     _HeroControlButton(
                       label: _paused ? 'Играть' : 'Пауза',
-                      tooltip: _paused ? 'Продолжить смену фотографий' : 'Приостановить смену фотографий',
+                      tooltip: _paused
+                          ? 'Продолжить смену фотографий'
+                          : 'Приостановить смену фотографий',
                       onTap: () => setState(() => _paused = !_paused),
-                      minWidth: 56,
+                      minWidth: 64,
                     ),
                   ],
                 ),
@@ -429,7 +527,7 @@ class _HeroControlButton extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onTap,
-    this.minWidth = 32,
+    this.minWidth = 44,
   });
 
   final String label;
@@ -443,14 +541,18 @@ class _HeroControlButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: const Color(0xFF91A397).withValues(alpha: 0.9))),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: const Color(0xFF91A397).withValues(alpha: 0.9),
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minWidth: minWidth, minHeight: 32),
-            height: 32,
-            padding: EdgeInsets.symmetric(horizontal: minWidth > 40 ? 8 : 6),
+            constraints: BoxConstraints(minWidth: minWidth, minHeight: 44),
+            height: 44,
+            padding: EdgeInsets.symmetric(horizontal: minWidth > 48 ? 10 : 8),
             alignment: Alignment.center,
             child: Text(
               label,
@@ -470,7 +572,11 @@ class _HeroControlButton extends StatelessWidget {
 }
 
 class _HeroDot extends StatelessWidget {
-  const _HeroDot({required this.number, required this.active, required this.onTap});
+  const _HeroDot({
+    required this.number,
+    required this.active,
+    required this.onTap,
+  });
 
   final int number;
   final bool active;
@@ -483,23 +589,38 @@ class _HeroDot extends StatelessWidget {
       selected: active,
       label: 'Фотография $number',
       child: Material(
-        color: active ? const Color(0xFF286E44) : Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: active ? const Color(0xFF286E44) : const Color(0xFF91A397))),
+        color: Colors.transparent,
+        shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          customBorder: const CircleBorder(),
           child: SizedBox(
-            width: 22,
-            height: 28,
+            width: 44,
+            height: 44,
             child: Center(
-              child: Text(
-                '$number',
-                style: TextStyle(
-                  fontFamily: AppText.body,
-                  fontSize: 10.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
-                  color: active ? Colors.white : const Color(0xFF183C29),
+              child: Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? const Color(0xFF286E44) : Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: active
+                        ? const Color(0xFF286E44)
+                        : const Color(0xFF91A397),
+                  ),
+                ),
+                child: Text(
+                  '$number',
+                  style: TextStyle(
+                    fontFamily: AppText.body,
+                    fontSize: 10.5,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: active ? Colors.white : const Color(0xFF183C29),
+                  ),
                 ),
               ),
             ),
@@ -520,8 +641,12 @@ class _BelarusRibbon extends StatelessWidget {
     final p = context.palette;
     final isDark = p.brightness == Brightness.dark;
     final isLight = p.brightness == Brightness.light;
-    final stripeRed = isLight ? const Color(0xFFCD2027) : const Color(0xFFE9757A);
-    final stripeGreen = isLight ? const Color(0xFF088B44) : const Color(0xFF79C98E);
+    final stripeRed = isLight
+        ? const Color(0xFFCD2027)
+        : const Color(0xFFE9757A);
+    final stripeGreen = isLight
+        ? const Color(0xFF088B44)
+        : const Color(0xFF79C98E);
     final ornament = DecorationImage(
       image: const AssetImage('assets/images/belarus_ornament.png'),
       repeat: ImageRepeat.repeatY,
@@ -544,7 +669,12 @@ class _BelarusRibbon extends StatelessWidget {
             ),
           );
           final clipped = ClipRect(child: box);
-          return SizedBox(width: ornamentW, child: flipped ? Transform.flip(flipX: true, child: clipped) : clipped);
+          return SizedBox(
+            width: ornamentW,
+            child: flipped
+                ? Transform.flip(flipX: true, child: clipped)
+                : clipped,
+          );
         }
 
         return Container(
@@ -552,8 +682,16 @@ class _BelarusRibbon extends StatelessWidget {
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: p.primary.withValues(alpha: isDark ? 0.4 : 0.18)),
-            boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 30, offset: const Offset(0, 10))],
+            border: Border.all(
+              color: p.primary.withValues(alpha: isDark ? 0.4 : 0.18),
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: p.shadow,
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -568,7 +706,10 @@ class _BelarusRibbon extends StatelessWidget {
                       ornamentSide(flipped: false),
                       Expanded(
                         child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 13, vertical: 9),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 9 : 13,
+                            vertical: 9,
+                          ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -586,14 +727,23 @@ class _BelarusRibbon extends StatelessWidget {
                               const SizedBox(height: 4),
                               Text(
                                 'Работаем, учимся, создаём будущее вместе.',
-                                style: AppText.title(p).copyWith(fontSize: compact ? 14 : 16, height: 1.25, fontWeight: FontWeight.w800, color: p.ink),
+                                style: AppText.title(p).copyWith(
+                                  fontSize: compact ? 14 : 16,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.ink,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 'Возможности для молодёжи — в каждом регионе страны',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppText.small(p).copyWith(fontSize: compact ? 10 : 11.5, height: 1.35, color: p.muted),
+                                style: AppText.small(p).copyWith(
+                                  fontSize: compact ? 10 : 11.5,
+                                  height: 1.35,
+                                  color: p.muted,
+                                ),
                               ),
                             ],
                           ),
@@ -601,8 +751,12 @@ class _BelarusRibbon extends StatelessWidget {
                       ),
                       Container(
                         width: markW,
-                        padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7),
-                        decoration: BoxDecoration(border: Border(left: BorderSide(color: p.line))),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 5 : 7,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(left: BorderSide(color: p.line)),
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
@@ -610,7 +764,9 @@ class _BelarusRibbon extends StatelessWidget {
                               width: flagW,
                               height: flagW / 2,
                               decoration: BoxDecoration(
-                                border: Border.all(color: Colors.black.withValues(alpha: 0.09)),
+                                border: Border.all(
+                                  color: Colors.black.withValues(alpha: 0.09),
+                                ),
                               ),
                               child: Image.asset(
                                 'assets/images/belarus_flag.webp',
@@ -657,13 +813,59 @@ class _SearchCard extends StatelessWidget {
     final p = context.palette;
     final isDark = p.brightness == Brightness.dark;
     final accent = isDark ? p.accent : p.primary;
+    final pad = context.fluidSize(14, 20);
+    final wideRow = context.layoutWidth >= 720;
+    final field = TextField(
+      controller: controller,
+      textInputAction: TextInputAction.search,
+      maxLength: 60,
+      onSubmitted: (_) => onSubmit(),
+      decoration: InputDecoration(
+        hintText: 'Название, организация или город',
+        prefixIcon: Icon(Icons.search_rounded, size: 21, color: accent),
+        counterText: '',
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+      ),
+    );
+    final button = FilledButton(
+      onPressed: onSubmit,
+      style: FilledButton.styleFrom(
+        minimumSize: Size(wideRow ? 176 : double.infinity, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(
+          fontFamily: AppText.body,
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text('Показать'),
+          SizedBox(width: 10),
+          Text('→', style: TextStyle(fontSize: 18, height: 1)),
+        ],
+      ),
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
         color: p.surface.withValues(alpha: 0.97),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.primary.withValues(alpha: isDark ? 0.38 : 0.25)),
-        boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 34, offset: const Offset(0, 12))],
+        border: Border.all(
+          color: p.primary.withValues(alpha: isDark ? 0.38 : 0.25),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 34,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,40 +881,19 @@ class _SearchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: controller,
-            textInputAction: TextInputAction.search,
-            maxLength: 60,
-            onSubmitted: (_) => onSubmit(),
-            decoration: InputDecoration(
-              hintText: 'Название, организация или город',
-              prefixIcon: Icon(Icons.search_rounded, size: 21, color: accent),
-              counterText: '',
-              filled: false,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: FilledButton(
-              onPressed: onSubmit,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 46),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontFamily: AppText.body, fontSize: 14, fontWeight: FontWeight.w800),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('Показать'),
-                  SizedBox(width: 10),
-                  Text('→', style: TextStyle(fontSize: 18, height: 1)),
-                ],
-              ),
-            ),
-          ),
+          if (wideRow)
+            Row(
+              children: <Widget>[
+                Expanded(child: field),
+                const SizedBox(width: 12),
+                button,
+              ],
+            )
+          else ...<Widget>[
+            field,
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, height: 48, child: button),
+          ],
         ],
       ),
     );
@@ -731,13 +912,29 @@ class _StatsStrip extends StatelessWidget {
       ('${state.profiles.length}', 'направлений отрядов'),
       ('${state.detachmentVacancies.length}', 'вакансий в перечне отрядов'),
     ];
-    return Row(
-      children: <Widget>[
-        for (var i = 0; i < tiles.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _StatTile(value: tiles[i].$1, label: tiles[i].$2)),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 360) {
+          return Column(
+            children: <Widget>[
+              for (var i = 0; i < tiles.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: 8),
+                _StatTile(value: tiles[i].$1, label: tiles[i].$2),
+              ],
+            ],
+          );
+        }
+        return Row(
+          children: <Widget>[
+            for (var i = 0; i < tiles.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(value: tiles[i].$1, label: tiles[i].$2),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -764,10 +961,21 @@ class _StatTile extends StatelessWidget {
         children: <Widget>[
           Text(
             value,
-            style: TextStyle(fontFamily: AppText.display, fontSize: 23, height: 1.1, fontWeight: FontWeight.w800, color: isDark ? p.accent : p.primary),
+            style: TextStyle(
+              fontFamily: AppText.display,
+              fontSize: 23,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              color: isDark ? p.accent : p.primary,
+            ),
           ),
           const SizedBox(height: 3),
-          Text(label, style: AppText.small(p).copyWith(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: AppText.small(
+              p,
+            ).copyWith(fontSize: 11, height: 1.3, fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );
@@ -784,51 +992,101 @@ class _DirectionsPreview extends StatelessWidget {
     final p = context.palette;
     if (profiles.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Text('Направления появятся после обновления данных.', style: AppText.bodyText(p)),
+        padding: EdgeInsets.symmetric(horizontal: context.pageSide),
+        child: Text(
+          'Направления появятся после обновления данных.',
+          style: AppText.bodyText(p),
+        ),
       );
     }
+    final side = context.pageSide;
+    Widget card(DetachmentProfile profile) {
+      final accent = profileAccent(p, profile.accent);
+      return SurfaceCard(
+        padding: const EdgeInsets.all(14),
+        radius: 15,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ProfileScreen(profile: profile),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    profileIcon(profile.icon),
+                    size: 20,
+                    color: accent,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  profile.count,
+                  style: TextStyle(
+                    fontFamily: AppText.display,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              profile.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.title(p).copyWith(fontSize: 16),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              profile.subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small(p).copyWith(fontSize: 12, height: 1.3),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (context.layoutWidth >= AppBreakpoints.expanded) {
+      final columns = context.layoutWidth >= AppBreakpoints.wide ? 4 : 3;
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: side),
+        itemCount: profiles.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: 164,
+        ),
+        itemBuilder: (context, index) => card(profiles[index]),
+      );
+    }
+
+    final cardWidth = context.fluidSize(178, 206);
     return SizedBox(
-      height: 152,
+      height: context.fluidSize(146, 168),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: side),
         itemCount: profiles.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final profile = profiles[index];
-          final accent = profileAccent(p, profile.accent);
-          return SizedBox(
-            width: 196,
-            child: SurfaceCard(
-              padding: const EdgeInsets.all(14),
-              radius: 15,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileScreen(profile: profile))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
-                        child: Icon(profileIcon(profile.icon), size: 20, color: accent),
-                      ),
-                      const Spacer(),
-                      Text(profile.count, style: TextStyle(fontFamily: AppText.display, fontSize: 15, fontWeight: FontWeight.w800, color: accent)),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(profile.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title(p).copyWith(fontSize: 16)),
-                  const SizedBox(height: 3),
-                  Text(profile.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.small(p).copyWith(fontSize: 12, height: 1.3)),
-                ],
-              ),
-            ),
-          );
-        },
+        itemBuilder: (context, index) =>
+            SizedBox(width: cardWidth, child: card(profiles[index])),
       ),
     );
   }
@@ -844,74 +1102,105 @@ class _SafetyBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     const gold = Color(0xFFD6B65C);
+    final wideRow = context.layoutWidth >= 720;
+    final button = FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF202720),
+        minimumSize: Size(wideRow ? 180 : double.infinity, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: const TextStyle(
+          fontFamily: AppText.body,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text('Преимущества'),
+          SizedBox(width: 10),
+          Text('→', style: TextStyle(fontSize: 18, height: 1)),
+        ],
+      ),
+    );
+    final intro = Row(
+      children: <Widget>[
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.verified_user_outlined,
+            color: gold,
+            size: 26,
+          ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'УВЕРЕННЫЙ СТАРТ',
+                style: AppText.eyebrow(p)
+                    .copyWith(color: gold, fontSize: 10, letterSpacing: 1.1),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Узнай, что даёт студотряд',
+                style: AppText.h2(p).copyWith(
+                  color: Colors.white,
+                  fontSize: 20,
+                  height: 1.15,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Зарплата, налоговые льготы, гарантии и права участников.',
+                style: AppText.bodyText(p).copyWith(
+                  color: const Color(0xFFD8DFD8),
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
         color: const Color(0xFF286E44),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: <BoxShadow>[BoxShadow(color: const Color(0xFF1E5538).withValues(alpha: 0.22), blurRadius: 34, offset: const Offset(0, 14))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.3))),
-                alignment: Alignment.center,
-                child: const Icon(Icons.verified_user_outlined, color: gold, size: 26),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'УВЕРЕННЫЙ СТАРТ',
-                      style: AppText.eyebrow(p).copyWith(color: gold, fontSize: 10, letterSpacing: 1.1),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Узнай, что даёт студотряд',
-                      style: AppText.h2(p).copyWith(color: Colors.white, fontSize: 20, height: 1.15, letterSpacing: -0.5),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Зарплата, налоговые льготы, гарантии и права участников.',
-                      style: AppText.bodyText(p).copyWith(color: const Color(0xFFD8DFD8), fontSize: 12, height: 1.5),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 42,
-            child: FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF202720),
-                minimumSize: const Size(double.infinity, 42),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                textStyle: const TextStyle(fontFamily: AppText.body, fontSize: 12.5, fontWeight: FontWeight.w800),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('Преимущества'),
-                  SizedBox(width: 10),
-                  Text('→', style: TextStyle(fontSize: 18, height: 1)),
-                ],
-              ),
-            ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: const Color(0xFF1E5538).withValues(alpha: 0.22),
+            blurRadius: 34,
+            offset: const Offset(0, 14),
           ),
         ],
       ),
+      child: wideRow
+          ? Row(
+              children: <Widget>[
+                Expanded(child: intro),
+                const SizedBox(width: 18),
+                button,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[intro, const SizedBox(height: 14), button],
+            ),
     );
   }
 }
@@ -925,60 +1214,88 @@ class _HomeFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final links = <(String, String)>[
-      ('Государственный банк вакансий', 'https://gsz.gov.by/registration/vacancy-search/'),
-      ('Временная занятость молодёжи', 'https://gsz.gov.by/registration/temporary-employment/young/'),
-      ('Трудоустройство молодёжи · Минск БРСМ', 'https://minskbrsm.by/direction-info/2'),
+      (
+        'Государственный банк вакансий',
+        'https://gsz.gov.by/registration/vacancy-search/',
+      ),
+      (
+        'Временная занятость молодёжи',
+        'https://gsz.gov.by/registration/temporary-employment/young/',
+      ),
+      (
+        'Трудоустройство молодёжи · Минск БРСМ',
+        'https://minskbrsm.by/direction-info/2',
+      ),
       ('Сайт проекта', 'https://prostart-brsm.xyz/'),
     ];
-    return Column(
-      children: <Widget>[
-        const BrandRow(logoSize: 44),
-        const SizedBox(height: 12),
-        Text(
-          'Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.',
-          textAlign: TextAlign.center,
-          style: AppText.small(p).copyWith(fontSize: 12.5, height: 1.5),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 14,
-          runSpacing: 2,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
           children: <Widget>[
-            for (final link in links)
-              InlineLink(
-                label: link.$1,
-                onTap: () => openHttp(context, link.$2, errorMessage: 'Не удалось открыть ссылку'),
+            const BrandRow(logoSize: 44),
+            const SizedBox(height: 12),
+            Text(
+              'Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.',
+              textAlign: TextAlign.center,
+              style: AppText.small(p).copyWith(fontSize: 12.5, height: 1.5),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 2,
+              children: <Widget>[
+                for (final link in links)
+                  InlineLink(
+                    label: link.$1,
+                    onTap: () => openHttp(
+                      context,
+                      link.$2,
+                      errorMessage: 'Не удалось открыть ссылку',
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.surface.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: p.line),
               ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    state.syncError == null
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_rounded,
+                    size: 15,
+                    color: state.syncError == null ? p.primary : p.goldText,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Данные сайта: обновлено ${state.lastSyncLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.small(p).copyWith(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '© ПРОСТАРТ · Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.',
+              textAlign: TextAlign.center,
+              style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.4),
+            ),
           ],
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: p.surface.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(999), border: Border.all(color: p.line)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(state.syncError == null ? Icons.cloud_done_outlined : Icons.cloud_off_rounded, size: 15, color: state.syncError == null ? p.primary : p.goldText),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'Данные сайта: обновлено ${state.lastSyncLabel}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.small(p).copyWith(fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '© ПРОСТАРТ · Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.',
-          textAlign: TextAlign.center,
-          style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.4),
-        ),
-      ],
+      ),
     );
   }
 }

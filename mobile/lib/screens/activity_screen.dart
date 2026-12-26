@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/subpage_hero.dart';
@@ -21,7 +22,7 @@ class ActivityScreen extends StatelessWidget {
         onRefresh: state.refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+          padding: context.pagePadding(top: 4, bottom: 28),
           children: <Widget>[
             const SubpageHero(
               eyebrow: 'Трудовое движение Беларуси',
@@ -49,11 +50,11 @@ class ActivityScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 padding: EdgeInsets.zero,
                 itemCount: gallery.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: context.responsiveColumns(compact: 2, medium: 3, expanded: 3, wide: 4),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 0.82,
+                  childAspectRatio: context.layoutWidth >= 900 ? 0.95 : 0.82,
                 ),
                 itemBuilder: (context, index) {
                   final item = gallery[index];

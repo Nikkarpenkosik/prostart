@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/ai_sheet.dart';
 import '../widgets/common.dart';
@@ -41,6 +42,7 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
       builder: (sheetContext) {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -92,7 +94,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(profile.title)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: AppLayout.maxArticleWidth),
         children: <Widget>[
           SurfaceCard(
             padding: const EdgeInsets.all(18),
@@ -117,7 +119,7 @@ class ProfileScreen extends StatelessWidget {
                         children: <Widget>[
                           Eyebrow('Направление ${profile.count}', color: accent),
                           const SizedBox(height: 5),
-                          Text(profile.title, style: AppText.h2(p).copyWith(fontSize: 23)),
+                          Text(profile.title, style: AppText.h2(p).copyWith(fontSize: context.fluidSize(21, 30))),
                           const SizedBox(height: 4),
                           Text(profile.subtitle, style: AppText.label(p).copyWith(color: accentFg, fontWeight: FontWeight.w700)),
                         ],

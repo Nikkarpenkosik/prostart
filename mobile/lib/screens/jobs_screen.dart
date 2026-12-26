@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
 import '../logic.dart';
+import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/applications_button.dart';
@@ -52,11 +54,14 @@ class _JobsScreenState extends State<JobsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
       builder: (sheetContext) {
         final p = sheetContext.palette;
         final accent = p.brightness == Brightness.light ? p.primary : p.accent;
         return ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.72),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.72,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -80,15 +85,24 @@ class _JobsScreenState extends State<JobsScreen> {
                   children: <Widget>[
                     for (final option in options)
                       ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         title: Text(
                           option.$2,
                           style: option.$1 == selected
-                              ? AppText.bodyStrong(p).copyWith(color: accent, fontWeight: FontWeight.w700)
+                              ? AppText.bodyStrong(p).copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w700,
+                                )
                               : AppText.bodyText(p).copyWith(color: p.ink),
                         ),
                         trailing: option.$1 == selected
-                            ? Icon(Icons.check_circle_rounded, color: accent, size: 21)
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: accent,
+                                size: 21,
+                              )
                             : null,
                         onTap: () => Navigator.of(sheetContext).pop(option.$1),
                       ),
@@ -133,7 +147,8 @@ class _JobsScreenState extends State<JobsScreen> {
     final p = context.palette;
     final vacancies = state.filteredVacancies;
     final isLight = p.brightness == Brightness.light;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final resultSignature =
         '${state.region}|${state.query}|${state.age ?? ''}|${state.city}|${state.category}';
     final accentFg = isLight ? p.primary : p.accent;
@@ -150,7 +165,7 @@ class _JobsScreenState extends State<JobsScreen> {
               edgeOffset: 8,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 18, 14, 28),
+                padding: context.pagePadding(top: 18, bottom: 28),
                 children: <Widget>[
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,12 +178,22 @@ class _JobsScreenState extends State<JobsScreen> {
                             const SizedBox(height: 8),
                             Text(
                               'Найди подходящую вакансию',
-                              style: AppText.h1(p).copyWith(fontSize: 31, height: 1.06, letterSpacing: -1.2),
+                              style: AppText.h1(p).copyWith(
+                                fontSize: context.fluidSize(27, 40),
+                                height: 1.06,
+                                letterSpacing: context.layoutWidth < 360
+                                    ? -0.8
+                                    : -1.2,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               'Реальные предложения для подростков 14–18 лет',
-                              style: AppText.small(p).copyWith(fontSize: 12.5, height: 1.4, color: p.inkSoft),
+                              style: AppText.small(p).copyWith(
+                                fontSize: 12.5,
+                                height: 1.4,
+                                color: p.inkSoft,
+                              ),
                             ),
                           ],
                         ),
@@ -181,7 +206,8 @@ class _JobsScreenState extends State<JobsScreen> {
                     const SizedBox(height: 12),
                     NoticeBanner(
                       title: 'Нет связи с сайтом',
-                      text: '${state.syncError} Показаны сохранённые данные. Потяни список вниз, чтобы обновить.',
+                      text:
+                          '${state.syncError} Показаны сохранённые данные. Потяни список вниз, чтобы обновить.',
                       tone: NoticeTone.warning,
                       icon: Icons.cloud_off_rounded,
                     ),
@@ -189,107 +215,193 @@ class _JobsScreenState extends State<JobsScreen> {
                   const SizedBox(height: 16),
                   // Панель фильтров — белая карточка, как форма подбора на сайте.
                   Container(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                    padding: EdgeInsets.all(context.fluidSize(14, 20)),
                     decoration: BoxDecoration(
                       color: p.surface.withValues(alpha: 0.97),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: p.primary.withValues(alpha: isLight ? 0.25 : 0.4)),
-                      boxShadow: <BoxShadow>[BoxShadow(color: p.shadow, blurRadius: 34, offset: const Offset(0, 12))],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _FieldLabel('Поиск', color: p.muted),
-                        const SizedBox(height: 6),
-                        TextField(
-                          key: const Key('jobs-search'),
-                          controller: _searchController,
-                          textInputAction: TextInputAction.search,
-                          maxLength: 60,
-                          onChanged: state.setQuery,
-                          onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                          decoration: InputDecoration(
-                            hintText: 'Название, организация или город',
-                            prefixIcon: Icon(Icons.search_rounded, size: 21, color: accent),
-                            counterText: '',
-                            filled: false,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                          ),
+                      border: Border.all(
+                        color: p.primary.withValues(
+                          alpha: isLight ? 0.25 : 0.4,
                         ),
-                        const SizedBox(height: 10),
-                        Divider(height: 1, color: p.line),
-                        const SizedBox(height: 12),
-                        _FieldLabel('Твой возраст', color: p.muted),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 7,
-                          runSpacing: 7,
-                          children: <Widget>[
-                            _AgeChip(label: 'Любой', selected: state.age == null, onTap: () => state.setAge(null)),
-                            for (final age in const <int>[14, 15, 16, 17, 18])
-                              _AgeChip(label: '$age лет', selected: state.age == age, onTap: () => state.toggleAge(age)),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 2, bottom: 8),
-                          child: Text(
-                            state.age == null
-                                ? 'Показываем вакансии, подходящие подросткам с 14 до 18 лет.'
-                                : 'Показываем вакансии, где подходит возраст ${state.age} лет.',
-                            style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.4),
-                          ),
-                        ),
-                        DivideR(height: 1, color: p.line),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: _PickerButton(
-                                label: 'Город',
-                                value: state.city.isEmpty ? 'Все города' : state.city,
-                                icon: Icons.place_outlined,
-                                active: state.city.isNotEmpty,
-                                onTap: () => _pickCity(state),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _PickerButton(
-                                label: 'Направление',
-                                value: state.category.isEmpty ? 'Все направления' : state.category,
-                                icon: Icons.explore_outlined,
-                                active: state.category.isNotEmpty,
-                                onTap: () => _pickCategory(state),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: FilledButton(
-                            onPressed: () {
-                              FocusScope.of(context).unfocus();
-                              state.setQuery(_searchController.text);
-                            },
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 46),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              textStyle: const TextStyle(fontFamily: AppText.body, fontSize: 14, fontWeight: FontWeight.w800),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Text('Показать'),
-                                SizedBox(width: 10),
-                                Text('→', style: TextStyle(fontSize: 18, height: 1)),
-                              ],
-                            ),
-                          ),
+                      ),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: p.shadow,
+                          blurRadius: 34,
+                          offset: const Offset(0, 12),
                         ),
                       ],
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wideLayout = constraints.maxWidth >= 760;
+                        final searchBlock = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            _FieldLabel('Поиск', color: p.muted),
+                            const SizedBox(height: 6),
+                            TextField(
+                              key: const Key('jobs-search'),
+                              controller: _searchController,
+                              textInputAction: TextInputAction.search,
+                              maxLength: 60,
+                              onChanged: state.setQuery,
+                              onSubmitted: (_) =>
+                                  FocusScope.of(context).unfocus(),
+                              decoration: InputDecoration(
+                                hintText: 'Название, организация или город',
+                                prefixIcon: Icon(
+                                  Icons.search_rounded,
+                                  size: 21,
+                                  color: accent,
+                                ),
+                                counterText: '',
+                                filled: false,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 13,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Divider(height: 1, color: p.line),
+                            const SizedBox(height: 12),
+                            _FieldLabel('Твой возраст', color: p.muted),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: <Widget>[
+                                _AgeChip(
+                                  label: 'Любой',
+                                  selected: state.age == null,
+                                  onTap: () => state.setAge(null),
+                                ),
+                                for (final age in const <int>[
+                                  14,
+                                  15,
+                                  16,
+                                  17,
+                                  18,
+                                ])
+                                  _AgeChip(
+                                    label: '$age лет',
+                                    selected: state.age == age,
+                                    onTap: () => state.toggleAge(age),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: 2,
+                                bottom: 8,
+                              ),
+                              child: Text(
+                                state.age == null
+                                    ? 'Показываем вакансии, подходящие подросткам с 14 до 18 лет.'
+                                    : 'Показываем вакансии, где подходит возраст ${state.age} лет.',
+                                style: AppText.small(p)
+                                    .copyWith(fontSize: 11.5, height: 1.4),
+                              ),
+                            ),
+                          ],
+                        );
+                        final pickersBlock = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: _PickerButton(
+                                    label: 'Город',
+                                    value: state.city.isEmpty
+                                        ? 'Все города'
+                                        : state.city,
+                                    icon: Icons.place_outlined,
+                                    active: state.city.isNotEmpty,
+                                    onTap: () => _pickCity(state),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _PickerButton(
+                                    label: 'Направление',
+                                    value: state.category.isEmpty
+                                        ? 'Все направления'
+                                        : state.category,
+                                    icon: Icons.explore_outlined,
+                                    active: state.category.isNotEmpty,
+                                    onTap: () => _pickCategory(state),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: FilledButton(
+                                onPressed: () {
+                                  FocusScope.of(context).unfocus();
+                                  state.setQuery(_searchController.text);
+                                },
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontFamily: AppText.body,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Text('Показать'),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      '→',
+                                      style: TextStyle(fontSize: 18, height: 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                        if (!wideLayout) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              searchBlock,
+                              const SizedBox(height: 12),
+                              DivideR(height: 1, color: p.line),
+                              const SizedBox(height: 12),
+                              pickersBlock,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(flex: 5, child: searchBlock),
+                            const SizedBox(width: 22),
+                            Expanded(
+                              flex: 4,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  const SizedBox(height: 22),
+                                  pickersBlock,
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                   if (state.filtersActive) ...<Widget>[
@@ -302,8 +414,16 @@ class _JobsScreenState extends State<JobsScreen> {
                         label: const Text('Сбросить фильтры'),
                         style: TextButton.styleFrom(
                           foregroundColor: p.muted,
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                          textStyle: const TextStyle(fontFamily: AppText.body, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          minimumSize: const Size(44, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 10,
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: AppText.body,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -317,8 +437,16 @@ class _JobsScreenState extends State<JobsScreen> {
                   ),
                   const SizedBox(height: 14),
                   _SourcePanel(
-                    onOpenBank: () => openHttp(context, 'https://gsz.gov.by/registration/vacancy-search/', errorMessage: 'Не удалось открыть сайт ГСЗ'),
-                    onOpenYouth: () => openHttp(context, 'https://gsz.gov.by/registration/temporary-employment/young/', errorMessage: 'Не удалось открыть сайт ГСЗ'),
+                    onOpenBank: () => openHttp(
+                      context,
+                      'https://gsz.gov.by/registration/vacancy-search/',
+                      errorMessage: 'Не удалось открыть сайт ГСЗ',
+                    ),
+                    onOpenYouth: () => openHttp(
+                      context,
+                      'https://gsz.gov.by/registration/temporary-employment/young/',
+                      errorMessage: 'Не удалось открыть сайт ГСЗ',
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -330,55 +458,136 @@ class _JobsScreenState extends State<JobsScreen> {
                           children: <Widget>[
                             Text(
                               'ПРЕДЛОЖЕНИЯ',
-                              style: AppText.eyebrow(p).copyWith(color: p.red, fontSize: 10, letterSpacing: 1.4),
+                              style: AppText.eyebrow(p).copyWith(
+                                color: p.red,
+                                fontSize: 10,
+                                letterSpacing: 1.4,
+                              ),
                             ),
                             const SizedBox(height: 5),
-                            Text('Подобрали для тебя', style: AppText.h2(p).copyWith(fontSize: 22, letterSpacing: -0.8)),
+                            Text(
+                              'Подобрали для тебя',
+                              style: AppText.h2(p).copyWith(
+                                fontSize: context.fluidSize(21, 30),
+                                letterSpacing: -0.8,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Pill(pluralVacancies(vacancies.length), background: p.greenSoft, foreground: accentFg, fontSize: 12.5),
+                      Pill(
+                        pluralVacancies(vacancies.length),
+                        background: p.greenSoft,
+                        foreground: accentFg,
+                        fontSize: 12.5,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Только реальные предложения для подростков 14–18 лет: из открытых источников и от проверенных организаций. Условия и актуальность уточняй в карточке и у работодателя.',
-                    style: AppText.small(p).copyWith(fontSize: 12, height: 1.45),
+                    style: AppText.small(p)
+                        .copyWith(fontSize: 12, height: 1.45),
                   ),
                   const SizedBox(height: 14),
                   if (vacancies.isEmpty)
                     EmptyState(
                       icon: Icons.search_off_rounded,
-                      title: state.vacancies.isEmpty ? 'Опубликованных вакансий пока нет' : 'Пока ничего не нашлось',
+                      title: state.vacancies.isEmpty
+                          ? 'Опубликованных вакансий пока нет'
+                          : 'Пока ничего не нашлось',
                       text: state.vacancies.isEmpty
                           ? 'Сюда попадают только реальные предложения для подростков 14–18 лет: из открытых источников и от организаций после проверки модератором. Официальный банк вакансий — по ссылке выше.'
                           : 'Попробуй изменить фильтры — возможно, рядом есть другое направление.',
-                      actionLabel: state.vacancies.isEmpty || !state.filtersActive ? null : 'Сбросить фильтры',
-                      onAction: state.vacancies.isEmpty ? null : state.resetFilters,
+                      actionLabel:
+                          state.vacancies.isEmpty || !state.filtersActive
+                          ? null
+                          : 'Сбросить фильтры',
+                      onAction: state.vacancies.isEmpty
+                          ? null
+                          : state.resetFilters,
                     )
                   else
-                    for (var i = 0; i < vacancies.length; i++)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: i == vacancies.length - 1 ? 0 : 10),
-                        child: _SettledVacancyCard(
-                          key: ValueKey<String>('$resultSignature|${vacancies[i].id}|$i'),
-                          order: i,
-                          enabled: !reduceMotion,
-                          child: VacancyCard(
-                            vacancy: vacancies[i],
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => JobDetailScreen(vacancy: vacancies[i])),
-                            ),
-                          ),
+                    _VacancyResults(
+                      vacancies: vacancies,
+                      columns: context.responsiveColumns(
+                        compact: 1,
+                        medium: 2,
+                        expanded: 3,
+                        wide: 3,
+                      ),
+                      resultSignature: resultSignature,
+                      reduceMotion: reduceMotion,
+                      onOpen: (vacancy) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => JobDetailScreen(vacancy: vacancy),
                         ),
                       ),
+                    ),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _VacancyResults extends StatelessWidget {
+  const _VacancyResults({
+    required this.vacancies,
+    required this.columns,
+    required this.resultSignature,
+    required this.reduceMotion,
+    required this.onOpen,
+  });
+
+  final List<Vacancy> vacancies;
+  final int columns;
+  final String resultSignature;
+  final bool reduceMotion;
+  final ValueChanged<Vacancy> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(int i) => _SettledVacancyCard(
+      key: ValueKey<String>('$resultSignature|${vacancies[i].id}|$i'),
+      order: i,
+      enabled: !reduceMotion,
+      child: VacancyCard(
+        vacancy: vacancies[i],
+        onTap: () => onOpen(vacancies[i]),
+      ),
+    );
+
+    if (columns <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < vacancies.length; i++)
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: i == vacancies.length - 1 ? 0 : 10,
+              ),
+              child: card(i),
+            ),
+        ],
+      );
+    }
+    final gap = context.layoutWidth >= 1000 ? 14.0 : 12.0;
+    final side = context.pageSide;
+    final available = context.layoutWidth - side * 2;
+    final cardWidth = ((available - gap * (columns - 1)) / columns)
+        .floorToDouble();
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: <Widget>[
+        for (var i = 0; i < vacancies.length; i++)
+          SizedBox(width: cardWidth, child: card(i)),
+      ],
     );
   }
 }
@@ -417,7 +626,11 @@ class _FieldLabel extends StatelessWidget {
 }
 
 class _AgeChip extends StatelessWidget {
-  const _AgeChip({required this.label, required this.selected, required this.onTap});
+  const _AgeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -440,7 +653,9 @@ class _AgeChip extends StatelessWidget {
       labelStyle: AppText.label(p).copyWith(
         fontSize: 12.5,
         fontWeight: FontWeight.w700,
-        color: selected ? (isLight ? p.onPrimary : const Color(0xFF0D2415)) : p.inkSoft,
+        color: selected
+            ? (isLight ? p.onPrimary : const Color(0xFF0D2415))
+            : p.inkSoft,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
     );
@@ -471,7 +686,9 @@ class _PickerButton extends StatelessWidget {
       color: active ? p.greenSoft : p.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: active ? p.accent.withValues(alpha: 0.55) : p.line),
+        side: BorderSide(
+          color: active ? p.accent.withValues(alpha: 0.55) : p.line,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -489,14 +706,23 @@ class _PickerButton extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       label.toUpperCase(),
-                      style: AppText.small(p).copyWith(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: p.muted),
+                      style: AppText.small(p).copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: p.muted,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.label(p).copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: p.ink),
+                      style: AppText.label(p).copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
                     ),
                   ],
                 ),
@@ -558,8 +784,12 @@ class _SourcePanel extends StatelessWidget {
     final p = context.palette;
     final isLight = p.brightness == Brightness.light;
     final accent = isLight ? p.primary : p.accent;
-    final redStripe = isLight ? const Color(0xFFCD2027) : const Color(0xFFE9757A);
-    final greenStripe = isLight ? const Color(0xFF088B44) : const Color(0xFF79C98E);
+    final redStripe = isLight
+        ? const Color(0xFFCD2027)
+        : const Color(0xFFE9757A);
+    final greenStripe = isLight
+        ? const Color(0xFF088B44)
+        : const Color(0xFF79C98E);
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -577,12 +807,30 @@ class _SourcePanel extends StatelessWidget {
             color: p.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: p.line),
-            boxShadow: <BoxShadow>[BoxShadow(color: p.primary.withValues(alpha: isLight ? 0.06 : 0), blurRadius: 30, offset: const Offset(0, 10))],
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: p.primary.withValues(alpha: isLight ? 0.06 : 0),
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           child: Stack(
             children: <Widget>[
-              Positioned(left: 0, right: 0, top: 0, height: 3, child: ColoredBox(color: redStripe)),
-              Positioned(left: 0, right: 0, bottom: 0, height: 3, child: ColoredBox(color: greenStripe)),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 3,
+                child: ColoredBox(color: redStripe),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                child: ColoredBox(color: greenStripe),
+              ),
               Padding(
                 padding: EdgeInsets.fromLTRB(padH, padV + 3, padH, padV + 3),
                 child: Row(
@@ -635,12 +883,21 @@ class _SourcePanel extends StatelessWidget {
                           const SizedBox(height: 5),
                           Text(
                             'ГСЗ — официальный источник вакансий',
-                            style: AppText.title(p).copyWith(fontSize: headingSize, height: 1.22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                            style: AppText.title(p).copyWith(
+                              fontSize: headingSize,
+                              height: 1.22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
                           ),
                           const SizedBox(height: 5),
                           Text(
                             'Официальный банк вакансий Республики Беларусь.',
-                            style: AppText.small(p).copyWith(fontSize: textSize, height: 1.55, color: p.muted),
+                            style: AppText.small(p).copyWith(
+                              fontSize: textSize,
+                              height: 1.55,
+                              color: p.muted,
+                            ),
                           ),
                           const SizedBox(height: 13),
                           SizedBox(
@@ -649,15 +906,33 @@ class _SourcePanel extends StatelessWidget {
                             child: FilledButton(
                               onPressed: onOpenBank,
                               style: FilledButton.styleFrom(
-                                minimumSize: Size(narrow ? double.infinity : 190, 42),
-                                padding: const EdgeInsets.symmetric(horizontal: 15),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(narrow ? 4 : 6)),
-                                textStyle: const TextStyle(fontFamily: AppText.body, fontSize: 12.5, fontWeight: FontWeight.w800),
+                                minimumSize: Size(
+                                  narrow ? double.infinity : 190,
+                                  42,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    narrow ? 4 : 6,
+                                  ),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontFamily: AppText.body,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
-                                  Flexible(child: Text('Открыть банк вакансий', overflow: TextOverflow.ellipsis)),
+                                  Flexible(
+                                    child: Text(
+                                      'Открыть банк вакансий',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
                                   SizedBox(width: 8),
                                   Icon(Icons.north_east_rounded, size: 16),
                                 ],
@@ -671,7 +946,9 @@ class _SourcePanel extends StatelessWidget {
                               onTap: onOpenYouth,
                               borderRadius: BorderRadius.circular(4),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
                                 child: Text(
                                   'Работа для школьников и студентов ↗',
                                   style: AppText.small(p).copyWith(
@@ -694,19 +971,34 @@ class _SourcePanel extends StatelessWidget {
                       Container(
                         constraints: const BoxConstraints(minWidth: 68),
                         padding: const EdgeInsets.only(left: 14),
-                        decoration: BoxDecoration(border: Border(left: BorderSide(color: p.line))),
+                        decoration: BoxDecoration(
+                          border: Border(left: BorderSide(color: p.line)),
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Text(
                               '01',
-                              style: TextStyle(fontFamily: AppText.display, fontSize: 30, height: 1.0, fontWeight: FontWeight.w800, letterSpacing: -1.6, color: accent),
+                              style: TextStyle(
+                                fontFamily: AppText.display,
+                                fontSize: 30,
+                                height: 1.0,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1.6,
+                                color: accent,
+                              ),
                             ),
                             const SizedBox(height: 5),
                             Text(
                               'ГСЗ\nБЕЛАРУСЬ',
                               textAlign: TextAlign.center,
-                              style: AppText.small(p).copyWith(fontSize: 9.5, height: 1.5, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: p.muted),
+                              style: AppText.small(p).copyWith(
+                                fontSize: 9.5,
+                                height: 1.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                                color: p.muted,
+                              ),
                             ),
                           ],
                         ),

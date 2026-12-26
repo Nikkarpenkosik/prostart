@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/common.dart';
@@ -40,7 +41,7 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('О приложении')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: 940),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'ПРОСТАРТ · возможности рядом',

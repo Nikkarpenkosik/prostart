@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 
@@ -36,6 +37,8 @@ class SubpageHero extends StatelessWidget {
       SubpageTone.gold => p.goldText,
       SubpageTone.red => p.red,
     };
+    final pad = context.fluidSize(16, 32);
+    final titleSize = context.fluidSize(28, 46);
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
@@ -78,7 +81,7 @@ class SubpageHero extends StatelessWidget {
               child: Center(child: Icon(icon, size: 48, color: accent.withValues(alpha: 0.32))),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 26, 22, 26),
+            padding: EdgeInsets.fromLTRB(pad + 4, pad + 8, pad + 8, pad + 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -86,19 +89,28 @@ class SubpageHero extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   title,
-                  style: AppText.h1(p).copyWith(fontSize: 35, height: 1.02, letterSpacing: -1.3),
+                  style: AppText.h1(p).copyWith(
+                    fontSize: titleSize,
+                    height: 1.02,
+                    letterSpacing: context.layoutWidth < 360 ? -0.8 : -1.3,
+                  ),
                 ),
                 if (titleAccent != null)
                   Text(
                     titleAccent!,
-                    style: AppText.h1(p).copyWith(fontSize: 35, height: 1.05, letterSpacing: -1.3, color: p.red),
+                    style: AppText.h1(p).copyWith(
+                      fontSize: titleSize,
+                      height: 1.05,
+                      letterSpacing: context.layoutWidth < 360 ? -0.8 : -1.3,
+                      color: p.red,
+                    ),
                   ),
                 const SizedBox(height: 12),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: Text(
                     text,
-                    style: AppText.bodyText(p).copyWith(fontSize: 14.5, height: 1.65, color: p.inkSoft),
+                    style: AppText.bodyText(p).copyWith(fontSize: context.fluidSize(14, 16), height: 1.65, color: p.inkSoft),
                   ),
                 ),
                 if (trailing != null) ...<Widget>[

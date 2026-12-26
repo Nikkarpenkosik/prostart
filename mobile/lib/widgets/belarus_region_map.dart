@@ -68,7 +68,8 @@ class RegionPickerCard extends StatelessWidget {
     final p = context.palette;
     final isLight = p.brightness == Brightness.light;
     final accent = isLight ? p.primary : p.accent;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final total = counts.values.fold<int>(0, (sum, value) => sum + value);
     final active = _activeRegion;
     final status = active == null
@@ -108,27 +109,26 @@ class RegionPickerCard extends StatelessWidget {
                 .copyWith(fontSize: 12, height: 1.4, color: p.inkSoft),
           ),
           const SizedBox(height: 6),
-          BelarusRegionMap(
-            selected: selected,
-            counts: counts,
-            onSelected: (key) => onSelected(key == selected ? '' : key),
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(
-              children: <Widget>[
-                _RegionChip(
-                  key: const Key('region-chip-all'),
-                  label: 'Вся Беларусь',
-                  count: total,
-                  selected: selected.isEmpty,
-                  onTap: () => onSelected(''),
-                ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wideLayout = constraints.maxWidth >= 720;
+              final map = BelarusRegionMap(
+                selected: selected,
+                counts: counts,
+                onSelected: (key) => onSelected(key == selected ? '' : key),
+              );
+              final allChip = _RegionChip(
+                key: const Key('region-chip-all'),
+                label: 'Вся Беларусь',
+                count: total,
+                selected: selected.isEmpty,
+                onTap: () => onSelected(''),
+              );
+              final chips = <Widget>[
+                allChip,
                 for (final region in kBelarusRegions)
                   Padding(
-                    padding: const EdgeInsets.only(left: 6),
+                    padding: EdgeInsets.only(left: wideLayout ? 0 : 6),
                     child: _RegionChip(
                       key: ValueKey<String>('region-chip-${region.key}'),
                       label: region.isCity ? 'г. Минск' : region.short,
@@ -138,84 +138,129 @@ class RegionPickerCard extends StatelessWidget {
                           onSelected(region.key == selected ? '' : region.key),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 9),
-          // Фиксированная высота не даёт карточке прыгать, когда меняется длина подписи.
-          SizedBox(
-            height: 32,
-            child: AnimatedSwitcher(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: Alignment.centerLeft,
-                children: <Widget>[
-                  ...previousChildren,
-                  if (currentChild != null) currentChild,
-                ],
-              ),
-              transitionBuilder: (child, animation) {
-                if (reduceMotion) return child;
-                final slide = Tween<Offset>(
-                  begin: const Offset(0, 0.16),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-                );
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(position: slide, child: child),
-                );
-              },
-              child: Align(
-                key: ValueKey<String>(status),
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  status,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.small(p).copyWith(fontSize: 11.5, height: 1.35),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              for (final fill
-                  in (isLight ? _lightMapFills : _darkMapFills).skip(1))
-                Container(
-                  width: 12,
-                  height: 8,
-                  margin: const EdgeInsets.only(right: 3),
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: BorderRadius.circular(2),
-                    border: Border.all(
-                      color: p.primary.withValues(alpha: 0.14),
+              ];
+              final statusBox = SizedBox(
+                height: 36,
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: <Widget>[...previousChildren, ?currentChild],
+                  ),
+                  transitionBuilder: (child, animation) {
+                    if (reduceMotion) return child;
+                    final slide =
+                        Tween<Offset>(
+                          begin: const Offset(0, 0.16),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        );
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: slide, child: child),
+                    );
+                  },
+                  child: Align(
+                    key: ValueKey<String>(status),
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      status,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.small(p)
+                          .copyWith(fontSize: 11.5, height: 1.35),
                     ),
                   ),
                 ),
-              const SizedBox(width: 3),
-              Expanded(
-                child: Text(
-                  'цвет области — количество вакансий',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.small(p)
-                      .copyWith(fontSize: 10.5, color: p.muted),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Контуры: geoBoundaries',
-                style: AppText.small(p).copyWith(fontSize: 9.5, color: p.muted),
-              ),
-            ],
+              );
+              final legend = Row(
+                children: <Widget>[
+                  for (final fill
+                      in (isLight ? _lightMapFills : _darkMapFills).skip(1))
+                    Container(
+                      width: 12,
+                      height: 8,
+                      margin: const EdgeInsets.only(right: 3),
+                      decoration: BoxDecoration(
+                        color: fill,
+                        borderRadius: BorderRadius.circular(2),
+                        border: Border.all(
+                          color: p.primary.withValues(alpha: 0.14),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      'цвет области — количество вакансий',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.small(p)
+                          .copyWith(fontSize: 10.5, color: p.muted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Контуры: geoBoundaries',
+                    style: AppText.small(p)
+                        .copyWith(fontSize: 9.5, color: p.muted),
+                  ),
+                ],
+              );
+              if (wideLayout) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: map),
+                        const SizedBox(width: 20),
+                        SizedBox(
+                          width: 300,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Wrap(spacing: 6, runSpacing: 6, children: chips),
+                              const SizedBox(height: 10),
+                              statusBox,
+                              const SizedBox(height: 6),
+                              const SizedBox(height: 4),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    legend,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  map,
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    child: Row(children: chips),
+                  ),
+                  const SizedBox(height: 9),
+                  statusBox,
+                  const SizedBox(height: 8),
+                  legend,
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -247,12 +292,15 @@ class _RegionChipState extends State<_RegionChip> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final isLight = p.brightness == Brightness.light;
     final active = isLight ? p.primary : p.accent;
     final activeFg = isLight ? p.onPrimary : const Color(0xFF0D2415);
     final foreground = widget.selected ? activeFg : p.ink;
-    final countFg = widget.selected ? activeFg : (isLight ? p.primary : p.accent);
+    final countFg = widget.selected
+        ? activeFg
+        : (isLight ? p.primary : p.accent);
     return Semantics(
       button: true,
       selected: widget.selected,
@@ -292,7 +340,7 @@ class _RegionChipState extends State<_RegionChip> {
                 setState(() => _pressed = pressed);
               },
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 38),
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 7, 7, 7),
                   child: Row(
@@ -720,10 +768,7 @@ class _BelarusMapPainter extends CustomPainter {
     required double countTop,
   }) {
     final pop =
-        popSelected &&
-            region.key == selected &&
-            progress > 0 &&
-            progress < 1
+        popSelected && region.key == selected && progress > 0 && progress < 1
         ? 1 + 0.075 * math.sin(math.pi * progress)
         : 1.0;
     if (pop != 1.0) {
@@ -812,7 +857,10 @@ class _BelarusMapPainter extends CustomPainter {
       letterSpacing: -0.1,
     );
     final fill = TextPainter(
-      text: TextSpan(text: text, style: base.copyWith(color: color)),
+      text: TextSpan(
+        text: text,
+        style: base.copyWith(color: color),
+      ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
 import '../logic.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/subpage_hero.dart';
@@ -140,7 +141,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Организациям')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: AppLayout.maxArticleWidth),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'Для организаций и партнёров',

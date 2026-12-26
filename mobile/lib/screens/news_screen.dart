@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/common.dart';
@@ -19,7 +20,7 @@ class NewsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Новости')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: 1000),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'Добрые новости',
@@ -72,9 +73,13 @@ class _NewsCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Flexible(child: Pill(item.sourceName.isEmpty ? 'Открытый источник' : item.sourceName, background: p.surfaceSoft, foreground: p.inkSoft, fontSize: 11.5)),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Pill(item.sourceName.isEmpty ? 'Открытый источник' : item.sourceName, background: p.surfaceSoft, foreground: p.inkSoft, fontSize: 11.5),
+                ),
+              ),
               if (item.dateLabel.isNotEmpty) ...<Widget>[
-                const Spacer(),
                 const SizedBox(width: 8),
                 Text(item.dateLabel, style: AppText.small(p).copyWith(fontSize: 12)),
               ],

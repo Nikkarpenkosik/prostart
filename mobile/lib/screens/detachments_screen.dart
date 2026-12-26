@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/common.dart';
@@ -25,7 +26,7 @@ class DetachmentsScreen extends StatelessWidget {
         edgeOffset: 8,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: context.pagePadding(top: 8, bottom: 28),
           children: <Widget>[
             const SubpageHero(
               eyebrow: 'Работа в команде',
@@ -80,11 +81,11 @@ class DetachmentsScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 padding: EdgeInsets.zero,
                 itemCount: profiles.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: context.responsiveColumns(compact: 2, medium: 3, expanded: 3, wide: 4),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: 168,
+                  mainAxisExtent: context.fluidSize(164, 176),
                 ),
                 itemBuilder: (context, index) {
                   final profile = profiles[index];

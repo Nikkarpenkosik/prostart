@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
 import '../data/app_state.dart';
+import '../responsive.dart';
 import '../screens/my_applications_screen.dart';
 import '../theme.dart';
 
@@ -121,19 +122,24 @@ class AppTopBar extends StatelessWidget {
     final p = context.palette;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final count = state.applicationsCount;
+    final side = context.pageSide;
     return Container(
       decoration: BoxDecoration(
         color: p.surface.withValues(alpha: isDark ? 0.95 : 0.94),
         border: Border(bottom: BorderSide(color: p.line)),
         boxShadow: <BoxShadow>[BoxShadow(color: const Color(0xFF1E5538).withValues(alpha: isDark ? 0.0 : 0.07), blurRadius: 24, offset: const Offset(0, 5))],
       ),
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      padding: EdgeInsets.fromLTRB(side, 8, side, 8),
       child: Row(
         children: <Widget>[
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: BrandRow(logoSize: 35, showTagline: false, onTap: () => state.setTabIndex(0)),
+              child: BrandRow(
+                logoSize: context.layoutWidth >= AppBreakpoints.compact ? 38 : 35,
+                showTagline: context.layoutWidth >= AppBreakpoints.compact,
+                onTap: () => state.setTabIndex(0),
+              ),
             ),
           ),
           IconButton(
@@ -547,11 +553,15 @@ Future<void> showImageLightbox(BuildContext context, {required String url, Strin
     barrierColor: Colors.black.withValues(alpha: 0.88),
     builder: (dialogContext) {
       final media = MediaQuery.of(dialogContext);
+      final compact = dialogContext.isCompactLayout;
       return Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(12),
+        insetPadding: EdgeInsets.symmetric(horizontal: compact ? 12 : 32, vertical: compact ? 12 : 32),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: media.size.width, maxHeight: media.size.height),
+          constraints: BoxConstraints(
+            maxWidth: media.size.width > 1200 ? 1120 : media.size.width,
+            maxHeight: media.size.height - (compact ? 24 : 64),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -614,20 +624,23 @@ class InlineLink extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Flexible(
-              child: Text(
-                label,
-                style: AppText.label(p).copyWith(color: fg, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: fg.withValues(alpha: 0.35)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppText.label(p).copyWith(color: fg, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: fg.withValues(alpha: 0.35)),
+                ),
               ),
-            ),
-            const SizedBox(width: 3),
-            Icon(external ? Icons.north_east_rounded : Icons.arrow_forward_rounded, size: 15, color: fg),
-          ],
+              const SizedBox(width: 3),
+              Icon(external ? Icons.north_east_rounded : Icons.arrow_forward_rounded, size: 15, color: fg),
+            ],
+          ),
         ),
       ),
     );

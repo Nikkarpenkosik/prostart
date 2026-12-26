@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/ai_sheet.dart';
@@ -65,7 +66,7 @@ class JobDetailScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: context.pagePadding(top: 4, bottom: 24, maxWidth: AppLayout.maxArticleWidth),
         children: <Widget>[
           Wrap(
             spacing: 8,
@@ -77,7 +78,13 @@ class JobDetailScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(current.title, style: AppText.h1Small(p).copyWith(fontSize: 27)),
+          Text(
+            current.title,
+            style: AppText.h1Small(p).copyWith(
+              fontSize: context.fluidSize(24, 36),
+              letterSpacing: context.layoutWidth < 360 ? -0.4 : -0.6,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             current.employer,
@@ -228,22 +235,39 @@ class _FactsGrid extends StatelessWidget {
       ('ГРАФИК', vacancy.displaySchedule),
       ('ВОЗРАСТ', vacancy.displayAge),
     ];
-    return Column(
-      children: <Widget>[
-        for (var row = 0; row < 2; row++) ...<Widget>[
-          if (row > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 700) {
+          return IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Expanded(child: _FactTile(label: facts[row * 2].$1, value: facts[row * 2].$2)),
-                const SizedBox(width: 10),
-                Expanded(child: _FactTile(label: facts[row * 2 + 1].$1, value: facts[row * 2 + 1].$2)),
+                for (var i = 0; i < facts.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: _FactTile(label: facts[i].$1, value: facts[i].$2)),
+                ],
               ],
             ),
-          ),
-        ],
-      ],
+          );
+        }
+        return Column(
+          children: <Widget>[
+            for (var row = 0; row < 2; row++) ...<Widget>[
+              if (row > 0) const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: _FactTile(label: facts[row * 2].$1, value: facts[row * 2].$2)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _FactTile(label: facts[row * 2 + 1].$1, value: facts[row * 2 + 1].$2)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -371,8 +395,10 @@ class _ActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: ResponsiveMaxWidth(
+          maxWidth: AppLayout.maxArticleWidth,
+          top: 12,
+          bottom: 10,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

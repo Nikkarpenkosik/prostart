@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../responsive.dart';
 import '../theme.dart';
 import '../utils/links.dart';
 import '../widgets/common.dart';
@@ -27,7 +28,7 @@ class RightsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Преимущества')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: 1000),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'Знать свои права важно',
@@ -205,7 +206,7 @@ class ParentsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Родителям')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: 1000),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'Информация для родителей',

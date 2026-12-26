@@ -120,15 +120,17 @@ class NewsFeedCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Flexible(
-                child: Pill(
-                  entry.sourceName,
-                  background: isExternal ? p.surfaceSoft : p.greenSoft,
-                  foreground: isExternal ? p.inkSoft : (p.brightness == Brightness.light ? p.primary : p.accent),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Pill(
+                    entry.sourceName,
+                    background: isExternal ? p.surfaceSoft : p.greenSoft,
+                    foreground: isExternal ? p.inkSoft : (p.brightness == Brightness.light ? p.primary : p.accent),
+                  ),
                 ),
               ),
               if (entry.dateLabel.isNotEmpty) ...<Widget>[
-                const Spacer(),
                 const SizedBox(width: 8),
                 Text(entry.dateLabel, style: AppText.small(p).copyWith(fontSize: 12)),
               ],

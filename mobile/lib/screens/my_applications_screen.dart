@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/subpage_hero.dart';
@@ -28,7 +29,7 @@ class MyApplicationsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Мои отклики')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: context.pagePadding(top: 4, bottom: 28, maxWidth: 1000),
         children: <Widget>[
           const SubpageHero(
             eyebrow: 'Твоя история',
@@ -155,8 +156,12 @@ class _ApplicationCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Flexible(child: Pill(status.label, background: bg, foreground: fg, fontSize: 11.5)),
-              const Spacer(),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Pill(status.label, background: bg, foreground: fg, fontSize: 11.5),
+                ),
+              ),
               if (item.date.isNotEmpty) ...<Widget>[
                 const SizedBox(width: 8),
                 Text('Сохранено ${item.date}', style: AppText.small(p).copyWith(fontSize: 11.5)),

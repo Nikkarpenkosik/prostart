@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 
@@ -12,6 +13,7 @@ Future<void> showAiSheet(BuildContext context, {required String title, String ca
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 680),
     builder: (sheetContext) => _AiSheet(api: api, title: title, category: category),
   );
 }
@@ -63,10 +65,11 @@ class _AiSheetState extends State<_AiSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final media = MediaQuery.of(context);
+    final pad = context.fluidSize(16, 26);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: media.size.height * 0.8),
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + media.viewInsets.bottom + media.padding.bottom * 0.2),
+        padding: EdgeInsets.fromLTRB(pad, 4, pad, 20 + media.viewInsets.bottom + media.padding.bottom * 0.2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
