@@ -30,8 +30,8 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Onest:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="styles.css?v=20261226d" rel="stylesheet"/>
-<link href="winter.css?v=20261226d" rel="stylesheet"/>
+<link href="styles.css?v=20261226e" rel="stylesheet"/>
+<link href="winter.css?v=20261226e" rel="stylesheet"/>
 <script defer="" src="data/jobs.js"></script>
 <script defer="" src="data/vacancies.js"></script>
 <script defer="" src="data/detachment-vacancies.js"></script>
@@ -41,7 +41,7 @@
 <script defer="" src="data/news.js"></script>
 <script defer="" src="data/hero-slides.js"></script>
 <script defer="" src="data/belarus-regions.js"></script>
-<script defer="" src="app.js?v=20261226d"></script>
+<script defer="" src="app.js?v=20261226e"></script>
 <script defer="" src="winter.js"></script>
 <script defer="" src="motion.js?v=20261226a"></script>
 </head>
@@ -84,6 +84,7 @@
 </div>
 <button class="nav-link" data-nav="documents" type="button">Нормативная база</button>
 <button class="nav-link" data-nav="parents" type="button">Родителям</button>
+<button class="nav-link" data-nav="app" type="button">Приложение</button>
 <button class="nav-link" data-nav="submit" type="button">Организациям</button>
 <div aria-label="Настройки интерфейса" class="nav-tools">
 <button aria-label="Переключить язык интерфейса" class="nav-tool" data-tool-proxy="langToggle" type="button"><span>Язык</span><b data-tool-state="lang">БЕЛ</b></button>
@@ -192,11 +193,20 @@
 <div><div class="eyebrow">УВЕРЕННЫЙ СТАРТ</div><h2>Узнай, что даёт студотряд</h2><p>Зарплата, налоговые льготы, гарантии и права участников.</p></div>
 <button class="button button-light" data-nav="rights" type="button">Преимущества <span>→</span></button>
 </section>
+
+</section>
+<section class="page-view" data-page="app" id="page-app">
+<div class="subpage-hero app-hero">
+<div class="eyebrow"><span class="eyebrow-line"></span> МОБИЛЬНОЕ ПРИЛОЖЕНИЕ</div>
+<h1>Приложение<br/><em>ПРОСТАРТ</em></h1>
+<p>Вакансии, карта Беларуси, студотряды и волонтёрство — в одном приложении. Выбери платформу: APK для Android или IPA для iPhone.</p>
+<div class="app-hero-badges"><span>Android 7.0+</span><span>iOS 15+</span><span>Офлайн-режим</span><span>Тёмная тема</span></div>
+</div>
 <section aria-labelledby="appDownloadTitle" class="app-download" id="appDownload">
 <div class="app-download-main">
 <div class="app-download-copy">
-<div class="eyebrow"><span class="eyebrow-line"></span> МОБИЛЬНОЕ ПРИЛОЖЕНИЕ</div>
-<h2 id="appDownloadTitle">ПРОСТАРТ <em>в кармане</em></h2>
+<div class="eyebrow"><span class="eyebrow-line"></span> ВОЗМОЖНОСТИ РЯДОМ</div>
+<h2 id="appDownloadTitle">Что умеет <em>приложение</em></h2>
 <p>Вакансии, карта Беларуси, студотряды и волонтёрство — в одном приложении для Android и iOS. Установка занимает пару минут.</p>
 <ul class="app-download-features">
 <li><span aria-hidden="true">✓</span> Карта Беларуси и подборка по регионам</li>
@@ -204,13 +214,32 @@
 <li><span aria-hidden="true">✓</span> Светлая и тёмная тема</li>
 </ul>
 <div aria-hidden="true" class="app-download-art">
-<div class="app-phone">
+<div class="app-device-pair">
+<div class="app-device">
+<div class="app-phone app-phone-ios">
 <div class="app-phone-screen">
+<span class="app-phone-island"></span>
 <img alt="" height="54" src="assets/icon-192.png" width="54"/>
 <strong>ПРОСТАРТ</strong>
 <small>возможности рядом</small>
 <span class="app-phone-chip">Карта Беларуси</span>
 <div class="app-phone-bars"><i></i><i></i><i></i></div>
+</div>
+</div>
+<span class="app-device-label">iPhone</span>
+</div>
+<div class="app-device">
+<div class="app-phone app-phone-android">
+<div class="app-phone-screen">
+<span class="app-phone-camera"></span>
+<img alt="" height="54" src="assets/icon-192.png" width="54"/>
+<strong>ПРОСТАРТ</strong>
+<small>возможности рядом</small>
+<span class="app-phone-chip">Карта Беларуси</span>
+<div class="app-phone-bars"><i></i><i></i><i></i></div>
+</div>
+</div>
+<span class="app-device-label">Android</span>
 </div>
 </div>
 <div class="app-download-art-note"><span>Android 7.0+</span><span>iOS 15+</span><span>Отклики с телефона</span></div>
@@ -406,7 +435,7 @@
 <p class="partner-submit-hint">Бот <a href="https://t.me/prostartbrsmbot" id="partnerBotProfile" rel="noopener noreferrer" target="_blank">@prostartbrsmbot</a> пришлёт в подключённый чат имя, @username и сообщение каждого откликнувшегося. Команда /responses покажет последние отклики. Письма приходят на email, указанный в заявке; изменить его можно через модератора.</p>
 </div>
 </section></div></section><footer class="site-footer">
-<div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="parents" type="button">Родителям</button><button data-nav="submit" type="button">Организациям</button><button data-scroll="appDownload" type="button">Приложение</button></div></div>
+<div class="footer-main"><a class="brand footer-brand" data-nav="home" href="#home"><span class="brand-mark brsm-mark"><img alt="Эмблема БРСМ" src="assets/brsm-logo.png"/></span><span class="brand-copy"><strong>ПРОСТАРТ</strong><small>возможности рядом</small></span></a><p>Первый шаг к опыту — с вниманием к себе и своим правам. Концепция для молодёжи Беларуси.</p><div class="footer-nav"><button data-nav="home" type="button">Вакансии</button><button data-nav="detachments" type="button">Студотряды</button><button data-nav="rights" type="button">Преимущества</button><button data-nav="activity" type="button">Деятельность</button><button data-nav="volunteer" type="button">Волонтёрство</button><button data-nav="documents" type="button">Нормативная база</button><button data-nav="parents" type="button">Родителям</button><button data-nav="submit" type="button">Организациям</button><button data-nav="app" type="button">Приложение</button></div></div>
 <div class="footer-source-links"><span>Полезные официальные источники:</span><a href="https://gsz.gov.by/registration/vacancy-search/" rel="noopener noreferrer" target="_blank">Государственный банк вакансий ↗</a><a href="https://gsz.gov.by/registration/temporary-employment/young/" rel="noopener noreferrer" target="_blank">Временная занятость молодёжи ↗</a><a href="https://minskbrsm.by/direction-info/2" rel="noopener noreferrer" target="_blank">Трудоустройство молодёжи · Минск БРСМ ↗</a><a data-nav="submit" href="#submit">Предложить возможность</a></div>
 <div class="footer-bottom"><span>© ПРОСТАРТ</span><span>Концепция-прототип проекта «ПРОСТАРТ». Не является официальным сервисом БРСМ.</span></div>
 </footer>

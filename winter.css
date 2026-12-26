@@ -977,7 +977,16 @@ body.filters-open .filter-fields { display: flex; flex-direction: column; gap: 1
 .app-download-copy > p { font-size: 13px; line-height: 1.6; }
 .app-download-features { gap: 6px; margin-top: 12px; }
 .app-download-features li { font-size: 12px; }
-.app-download-art { display: none; }
+.app-download-art { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
+.app-device-pair { gap: 10px; }
+.app-phone { width: 116px; flex-basis: 116px; padding: 6px; }
+.app-phone-screen { padding: 22px 8px 10px; }
+.app-phone-screen img { width: 42px; height: 42px; }
+.app-phone-screen strong { font-size: 11.5px; }
+.app-phone-island { top: 7px; width: 34px; height: 10px; }
+.app-phone-camera { top: 9px; width: 7px; height: 7px; }
+.app-phone-chip { padding: 3px 6px; font-size: 7.5px; }
+.app-download-art-note span { font-size: 9px; padding: 4px 7px; }
 .app-download-platforms { gap: 10px; }
 .app-platform-card { padding: 14px; border-radius: 14px; }
 .app-platform-top { gap: 10px; }
@@ -1095,6 +1104,15 @@ body.filters-open .filter-fields { display: flex; flex-direction: column; gap: 1
   .app-download { padding: 22px; }
   .app-download-main { grid-template-columns: minmax(0, 1fr); }
   .app-download-art { display: flex; margin-top: 14px; }
+  .app-device-pair { gap: 14px; }
+  .app-phone { width: 136px; flex-basis: 136px; padding: 8px; }
+  .app-phone-screen { padding: 25px 9px 12px; }
+  .app-phone-screen img { width: 48px; height: 48px; }
+  .app-phone-screen strong { font-size: 13px; }
+  .app-phone-island { top: 8px; width: 42px; height: 12px; }
+  .app-phone-camera { top: 10px; width: 8px; height: 8px; }
+  .app-phone-chip { padding: 4px 8px; font-size: 8px; }
+  .app-download-art-note span { font-size: 10px; padding: 5px 9px; }
   .app-platform-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .app-download-button { width: auto; }
   .app-guide-anchor { text-align: center; }
@@ -1279,13 +1297,13 @@ body.filters-open .filter-fields { display: flex; flex-direction: column; gap: 1
   .home-workspace .filter-submit { grid-column: auto; margin: 0; min-height: 56px; padding: 0 20px; border-radius: 0 12px 12px 0; }
   .source-secondary-link { min-height: 0; }
   html:not([data-a11y="1"]) .site-header { background: var(--nav-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  html:not([data-a11y="1"]) .header-inner { width: min(1320px, calc(100% - 48px)); min-height: 82px; height: auto; gap: 18px; flex-wrap: nowrap; }
+  html:not([data-a11y="1"]) .header-inner { width: min(1400px, calc(100% - 48px)); min-height: 82px; height: auto; gap: 14px; flex-wrap: nowrap; }
   html:not([data-a11y="1"]) .brand { order: initial; flex: 0 0 auto; min-width: 185px; gap: 10px; overflow: visible; }
   html:not([data-a11y="1"]) .brand-mark.brsm-mark { width: 48px; height: 48px; flex-basis: 48px; }
   html:not([data-a11y="1"]) .brand-copy strong, html:not([data-a11y="1"]) .brand-copy b { font-size: 18px; }
   html:not([data-a11y="1"]) .brand-copy small { margin-top: 5px; font-size: 10px; letter-spacing: .11em; }
   html:not([data-a11y="1"]) .mobile-menu-button { display: none; }
-  html:not([data-a11y="1"]) .primary-nav { display: flex; position: static; inset: auto; z-index: auto; height: auto; max-height: none; overflow: visible; margin-left: auto; padding: 0; flex-direction: row; align-items: center; gap: 14px; background: transparent; border: 0; box-shadow: none; animation: none; }
+  html:not([data-a11y="1"]) .primary-nav { display: flex; position: static; inset: auto; z-index: auto; height: auto; max-height: none; overflow: visible; margin-left: auto; padding: 0; flex-direction: row; align-items: center; gap: 8px; background: transparent; border: 0; box-shadow: none; animation: none; }
   html:not([data-a11y="1"]) .primary-nav .nav-link { width: auto; min-height: 0; padding: 8px 0; display: inline-flex; font-size: 13px; color: var(--muted); border-bottom: 0; white-space: nowrap; position: relative; }
   html:not([data-a11y="1"]) .primary-nav .nav-link::after { display: block; content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 2px; background: var(--red); transition: width .2s ease; }
   html:not([data-a11y="1"]) .primary-nav .nav-link.active { color: var(--ink); }

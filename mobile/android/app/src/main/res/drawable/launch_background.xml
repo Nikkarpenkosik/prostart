@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Заставка до первого кадра Flutter: фирменный зелёный и иконка приложения. -->
+<!-- Заставка до первого кадра Flutter: фирменный градиент и эмблема приложения. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
@@ -11,7 +11,7 @@
                 android:type="linear" />
         </shape>
     </item>
-    <item android:width="96dp" android:height="96dp" android:gravity="center">
-        <bitmap android:gravity="fill" android:src="@mipmap/ic_launcher" />
+    <item android:width="104dp" android:height="104dp" android:gravity="center">
+        <bitmap android:gravity="fill" android:src="@drawable/launch_icon" />
     </item>
 </layer-list>

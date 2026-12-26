@@ -1449,8 +1449,13 @@ html[data-effects="off"] .region-list-button { transition: none !important; }
 .app-download-features { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
 .app-download-features li { display: flex; align-items: flex-start; gap: 9px; color: var(--ink-soft); font-size: 12.5px; font-weight: 700; line-height: 1.5; }
 .app-download-features li > span { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; margin-top: 1px; border-radius: 50%; background: rgba(40,110,68,.12); color: var(--green); font-size: 10px; font-weight: 900; }
-.app-download-art { display: flex; align-items: center; gap: 18px; margin-top: 24px; }
+.app-download-art { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px; margin-top: 24px; }
+.app-device-pair { display: flex; align-items: flex-end; gap: 14px; }
+.app-device { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.app-device-label { color: var(--ink-soft); font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.app-download-art-note { flex-basis: 100%; }
 .app-phone {
+  position: relative;
   width: 136px;
   flex: 0 0 136px;
   padding: 8px;
@@ -1471,7 +1476,15 @@ html[data-effects="off"] .region-list-button { transition: none !important; }
   color: #183c29;
   text-align: center;
 }
-.app-phone-screen::before { content: ''; position: absolute; top: 8px; left: 50%; width: 34px; height: 4px; transform: translateX(-50%); border-radius: 999px; background: rgba(24,60,41,.18); }
+.app-phone-screen::before { display: none; }
+.app-phone-ios { border-radius: 27px; transform: rotate(-3deg); }
+.app-phone-ios .app-phone-screen { border-radius: 20px; }
+.app-phone-android { border-radius: 21px; transform: rotate(2deg); }
+.app-phone-android .app-phone-screen { border-radius: 14px; }
+.app-phone-island { position: absolute; top: 8px; left: 50%; z-index: 1; width: 42px; height: 12px; transform: translateX(-50%); border-radius: 999px; background: #1b261e; }
+.app-phone-camera { position: absolute; top: 10px; left: 50%; z-index: 1; width: 8px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: #1b261e; }
+.app-hero-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.app-hero-badges span { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font-size: 11px; font-weight: 800; }
 .app-phone-screen img { width: 48px; height: 48px; border-radius: 13px; box-shadow: 0 6px 14px rgba(24,60,41,.18); }
 .app-phone-screen strong { font-size: 13px; line-height: 1.1; letter-spacing: -.04em; }
 .app-phone-screen small { color: #4e5d53; font-size: 7.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }

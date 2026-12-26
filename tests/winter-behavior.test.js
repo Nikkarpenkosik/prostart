@@ -45,7 +45,7 @@ assert.match(css, /html\[data-a11y="1"\][^{]*(?:button|input)[^{]*\{[^}]*min-hei
 assert.match(css, /html\[data-a11y="1"\][^{]*:focus-visible[^{]*\{[^}]*outline:\s*3px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*\.source-note[^{]*\{[^}]*font-size:\s*16px/s);
 assert.match(css, /html\[data-a11y="1"\][^{]*\.campaign-body[^{]*\{[^}]*overflow-wrap:\s*anywhere/s);
-assert.match(css, /\.header-inner\s*\{[^}]*width:\s*min\(1320px/s, 'Шапка должна иметь достаточную ширину для действий');
+assert.match(css, /\.header-inner\s*\{[^}]*width:\s*min\(1400px/s, 'Шапка должна иметь достаточную ширину для действий');
 assert.match(css, /\.primary-nav\.open\s*\{[^}]*display:\s*flex/s, 'На телефоне навигация открывается полноэкранной шторкой');
 assert.match(css, /@media \(min-width: 1400px\)[\s\S]*?html:not\(\[data-a11y="1"\]\) \.primary-nav\s*\{[^}]*position:\s*static/s, 'На десктопе навигация встроена в шапку');
 

@@ -110,6 +110,12 @@ const pbxproj = read('mobile/ios/Runner.xcodeproj/project.pbxproj');
 assert.ok(pbxproj.includes('PRODUCT_BUNDLE_IDENTIFIER = by.prostart.app;'), 'iOS bundle id by.prostart.app');
 assert.ok(!pbxproj.includes('by.prostart.prostartMobile'), 'Старый bundle id iOS должен быть заменён');
 assert.ok(exists('mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png'), 'Нет иконки iOS 1024x1024');
+const iosLaunch = path.join(root, 'mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png');
+assert.ok(fs.statSync(iosLaunch).size > 500, 'Для iPhone должна быть фирменная заставка LaunchImage');
+const iosStoryboard = read('mobile/ios/Runner/Base.lproj/LaunchScreen.storyboard');
+assert.ok(iosStoryboard.includes('red="0.1098039216"') && iosStoryboard.includes('green="0.4705882353"'), 'Заставка iPhone оформлена фирменным зелёным');
+assert.ok(exists('mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), 'У Android должна быть адаптивная иконка');
+assert.ok(exists('mobile/android/app/src/main/res/values-v31/styles.xml'), 'У Android 12+ должен быть фирменный splash screen');
 
 // --- исходники и тесты ---
 for (const file of ['main.dart', 'app.dart', 'models.dart', 'logic.dart', 'theme.dart', 'region_geometry.dart']) {
@@ -138,7 +144,12 @@ assert.ok(read('mobile/README.md').includes('flutter build apk'), 'Инстру�
 
 // --- скачивание приложения с сайта ---
 const siteHtml = read('index.html');
-assert.ok(siteHtml.includes('id="appDownload"'), 'На главной есть блок скачивания мобильного приложения');
+assert.ok(siteHtml.includes('id="appDownload"'), 'На сайте есть блок скачивания мобильного приложения');
+assert.match(siteHtml, /<section class="page-view" data-page="app" id="page-app">/, 'Скачивание приложения вынесено в отдельную вкладку');
+assert.match(siteHtml, /<button class="nav-link" data-nav="app" type="button">Приложение<\/button>/, 'В навигации есть вкладка приложения');
+assert.match(siteHtml, /<button data-nav="app" type="button">Приложение<\/button>/, 'В подвале есть ссылка на вкладку приложения');
+assert.ok(siteHtml.includes('app-device-label">iPhone'), 'На странице приложения есть образ iPhone');
+assert.ok(siteHtml.includes('app-device-label">Android'), 'На странице приложения есть образ Android');
 assert.ok(siteHtml.includes('href="downloads/prostart-android.apk"'), 'Ссылка на APK ведёт на локальный файл');
 assert.ok(siteHtml.includes('href="downloads/prostart-ios-unsigned.ipa"'), 'Ссылка на IPA ведёт на локальный файл');
 assert.ok(siteHtml.includes('Sideloadly'), 'На сайте есть краткий гайд по установке через Sideloadly');
